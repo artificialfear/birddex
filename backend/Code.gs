@@ -116,6 +116,7 @@ function route_(action, p) {
     case 'setSetting': return withLock_(function () { return setSetting_(p.key, p.value); });
     case 'uploadPhoto': return withLock_(function () { return uploadPhoto_(p); });
     case 'deletePhoto': return withLock_(function () { return deletePhoto_(p.id); });
+    case 'photoData': return photoData_(p.id);
     case 'taxonomy': return taxonomy_(p.names || []);
     case 'calls': return calls_(p.name, p.sci);
     case 'nearby': return nearby_(p);
@@ -210,6 +211,14 @@ function deletePhoto_(id) {
     try { DriveApp.getFileById(rows[0].fileId).setTrashed(true); } catch (e) { /* already gone */ }
   }
   return delete_('Photos', id);
+}
+
+/** Returns a photo as a data URL so the app can draw it on a card canvas and export it (Drive images can't be exported directly). */
+function photoData_(id) {
+  var rows = readTable_('Photos').filter(function (r) { return r.id === id; });
+  if (!rows.length || !rows[0].fileId) throw new Error('Photo not found');
+  var blob = DriveApp.getFileById(rows[0].fileId).getBlob();
+  return { id: id, dataUrl: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
 }
 
 function getPhotoFolder_() {

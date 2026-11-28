@@ -354,3 +354,23 @@ img { transition: opacity .25s; }
 .thumb .ph { position: absolute; inset: 0; }
 .row > .field.grow { min-width: 0; }
 .row > .field.grow .input { min-width: 0; }
+
+/* ---------- Birddex card overlay ---------- */
+.card-overlay { position: fixed; inset: 0; z-index: 95; background: rgba(8,12,10,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); animation: fade .2s; }
+.card-stage { position: relative; width: min(92vw, calc((100vh - 150px) * 0.714), 460px); aspect-ratio: 1080 / 1512; perspective: 1400px; }
+.card-flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3, 1.3, .4, 1); }
+.card-face { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 4.5%; box-shadow: 0 24px 70px rgba(0,0,0,.55); }
+.card-face.front { transform: rotateY(180deg); }
+.card-stage.shown .card-flip, .card-stage.flipped .card-flip { transform: rotateY(180deg); }
+.card-stage.reveal .card-flip { animation: cardIn .6s cubic-bezier(.2, 1.2, .4, 1); }
+@keyframes cardIn { from { transform: translateY(60px) scale(.7) rotateZ(-6deg); opacity: 0; } }
+.card-burst { position: absolute; inset: -30%; pointer-events: none; border-radius: 50%; opacity: 0; background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, transparent) 0%, transparent 60%); }
+.card-stage.flipped .card-burst { animation: burst 1.1s ease-out .35s; }
+@keyframes burst { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+.card-xp { color: #fff; font-weight: 800; font-size: 17px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.card-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.card-actions .btn:not(.primary) { background: rgba(255,255,255,.12); border-color: transparent; color: #fff; }
+.type-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.type-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 7px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff; letter-spacing: .02em; }
+.fact-card { border-left: 4px solid var(--c, var(--accent)); }
+.fact-card .k { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: var(--accent); margin-bottom: 4px; }

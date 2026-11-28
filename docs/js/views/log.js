@@ -4,6 +4,7 @@ import { state, save, remove, mutate, newId, speciesStat, nowFreq, isOutOfSeason
 import { hydrateImages, weatherAt, exifDate, resizePhoto, photoUrl, refImage, stopAudio } from '../media.js';
 import { rarityPill, thumb } from './common.js';
 import { setCover } from './bird.js';
+import { openCard } from '../card.js';
 
 function sheet(html, { onClose } = {}) {
   const wrap = document.createElement('div');
@@ -127,18 +128,23 @@ export function openLog(opts = {}) {
       tempF: wx?.tempF ?? '', weather: wx?.weather || '', createdAt: new Date().toISOString()
     };
     await save('Sightings', rec);
+    let firstShot = null;
     for (const p of photos) {
       try {
         const dataUrl = await resizePhoto(p.file);
-        await mutate('uploadPhoto', { id: newId(), species: sp.name, takenAt: p.exif || ts, sightingId: rec.id, caption: '', dataUrl });
+        const shot = { id: newId(), species: sp.name, takenAt: p.exif || ts, sightingId: rec.id, caption: '', dataUrl };
+        if (!firstShot) firstShot = { id: shot.id, takenAt: shot.takenAt, localData: dataUrl };
+        await mutate('uploadPhoto', shot);
       } catch (err) { toast('One photo couldn’t be read'); }
     }
     const oos = isOutOfSeason(sp, new Date(ts));
     let xp = 1 + (oos ? 20 : 0);
     if (!wasSeen) xp += RARITY_XP[sp.rarity];
     if (!hadPhoto && photos.length) xp += Math.round(RARITY_XP[sp.rarity] / 2);
-    if (!wasSeen || (!hadPhoto && photos.length)) {
-      celebrate(sp, { xp, newSpecies: !wasSeen, newPhoto: !hadPhoto && photos.length > 0, oos, img: photos[0]?.preview });
+    if (!hadPhoto && firstShot) {
+      openCard(sp, { reveal: true, photo: firstShot, xp, extra: (!wasSeen ? (sp.rarity === 'Legendary' ? 'Legendary find!' : 'New species!') : 'New card!') + (oos ? ' Out-of-season bonus' : '') });
+    } else if (!wasSeen) {
+      celebrate(sp, { xp, newSpecies: true, newPhoto: false, oos, img: photos[0]?.preview });
     } else toast(`Logged ${sp.name} · +${xp} XP${oos ? ' (out-of-season bonus!)' : ''}`);
     if (more) {
       species = ''; photos = []; drawThumbs(); drawPicked();

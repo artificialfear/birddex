@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-11-28
+- **Birddex cards.** The first photo of a new species reveals a collectible card: dex number, original bird-life types, capture date and a field note. Cards can be saved as an image or shared.
+- Every bird page now shows its types and a field note, plus "View Birddex card" once photographed.
+- 19 original types (Songbird, Raptor, Night, Nectar-sipper, Tree-climber, Mimic…) and a hand-written fact for all 276 species.
+
 ## 1.0.3 — 2026-11-28
 - Photos saved right after a sighting now upload immediately instead of waiting up to 30 seconds.
 

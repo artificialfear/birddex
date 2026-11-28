@@ -3,6 +3,7 @@ import { state, speciesStat, nowFreq, isOutOfSeason, settingJSON, setSetting, co
 import { hydrateImages, getCalls, toggleCall, photoUrl, refImage } from '../media.js';
 import { pad3, rarityPill } from './common.js';
 import { openLog, openLightbox, openSightingEditor } from './log.js';
+import { openCard } from '../card.js';
 
 const SEASON_NOTE = {
   'Year-round': 'Here all year', Summer: 'Spring & summer visitor', Winter: 'Winter visitor',
@@ -35,6 +36,7 @@ export function render(params) {
     <h2>${esc(sp.name)}</h2>
     ${tax.sci ? `<div class="sci">${esc(tax.sci)}</div>` : ''}
     <div class="tags">${rarityPill(sp.rarity)}<span class="pill">${sp.scope}</span><span class="pill">${esc(sp.season)}</span></div>
+    <div class="type-badges">${(sp.types || []).map(t => state.types[t]).filter(Boolean).map(T => `<span class="type-badge" style="background:${T.color}">${T.icon} ${esc(T.label)}</span>`).join('')}</div>
   </div>
 
   <div class="status-row">
@@ -45,6 +47,8 @@ export function render(params) {
     <button class="btn primary grow" data-act="log">${icon.plus} Log sighting</button>
     <button class="btn grow" data-act="photo">${icon.camera} Add photo</button>
   </div>
+  ${g.photographed ? `<button class="btn block" data-act="card" style="margin-bottom:6px">${icon.star} View Birddex card</button>` : ''}
+  ${sp.fact ? `<div class="card fact-card r-${sp.rarity}" style="margin-top:12px"><div class="k">FIELD NOTE</div><div>${esc(sp.fact)}</div></div>` : ''}
 
   <div class="section-title">Songs & calls <span class="tiny muted">from xeno-canto</span></div>
   <div class="card calls" id="calls"><div class="spinner"></div></div>
@@ -115,6 +119,7 @@ export function mount(root, rerender, params) {
     if (a === 'log') openLog({ species: sp.name });
     if (a === 'photo') openLog({ species: sp.name, photoFirst: true });
     if (a === 'retryCalls') drawCalls(root, sp);
+    if (a === 'card') openCard(sp);
   });
 }
 

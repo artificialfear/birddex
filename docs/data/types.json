@@ -1,0 +1,97 @@
+{
+ "songbird": {
+  "label": "Songbird",
+  "icon": "🎵",
+  "color": "#3c9a5a"
+ },
+ "seed": {
+  "label": "Seed-eater",
+  "icon": "🌻",
+  "color": "#c99a12"
+ },
+ "insect": {
+  "label": "Bug-hunter",
+  "icon": "🐛",
+  "color": "#6b8e23"
+ },
+ "fruit": {
+  "label": "Fruit-eater",
+  "icon": "🍒",
+  "color": "#c2410c"
+ },
+ "nectar": {
+  "label": "Nectar-sipper",
+  "icon": "🌺",
+  "color": "#db2777"
+ },
+ "raptor": {
+  "label": "Raptor",
+  "icon": "🦅",
+  "color": "#8b5e34"
+ },
+ "night": {
+  "label": "Night",
+  "icon": "🌙",
+  "color": "#4338ca"
+ },
+ "water": {
+  "label": "Swimmer",
+  "icon": "💧",
+  "color": "#2563eb"
+ },
+ "wader": {
+  "label": "Wader",
+  "icon": "🪶",
+  "color": "#0e7490"
+ },
+ "shore": {
+  "label": "Shorebird",
+  "icon": "🐚",
+  "color": "#b08968"
+ },
+ "climber": {
+  "label": "Tree-climber",
+  "icon": "🌳",
+  "color": "#166534"
+ },
+ "fisher": {
+  "label": "Fisher",
+  "icon": "🐟",
+  "color": "#0284c7"
+ },
+ "sky": {
+  "label": "Sky-hunter",
+  "icon": "🌀",
+  "color": "#0ea5e9"
+ },
+ "scavenger": {
+  "label": "Scavenger",
+  "icon": "🦴",
+  "color": "#57534e"
+ },
+ "ground": {
+  "label": "Ground-forager",
+  "icon": "🍂",
+  "color": "#92400e"
+ },
+ "grass": {
+  "label": "Grassland",
+  "icon": "🌾",
+  "color": "#a16207"
+ },
+ "mimic": {
+  "label": "Mimic",
+  "icon": "🎭",
+  "color": "#7c3aed"
+ },
+ "sea": {
+  "label": "Seabird",
+  "icon": "🌊",
+  "color": "#1e40af"
+ },
+ "marsh": {
+  "label": "Marsh",
+  "icon": "🌿",
+  "color": "#4d7c0f"
+ }
+}

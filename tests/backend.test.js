@@ -86,12 +86,12 @@ function makeEnv() {
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ _s: s, setMimeType() { return this; } }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
     UrlFetchApp,
-    Utilities: { base64Decode: (s) => Buffer.from(s, 'base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }) },
+    Utilities: { base64Decode: (s) => Buffer.from(s, 'base64'), base64Encode: (b) => Buffer.from(b).toString('base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }) },
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 'awl' }, Permission: { VIEW: 'view' },
       createFolder: (name) => ({ getId: () => 'folder1', getName: () => name, createFile: (blob) => { const id = 'file' + (++fileN); files[id] = { blob, trashed: false, sharing: null }; return { getId: () => id, setSharing: (a, p) => { files[id].sharing = [a, p]; } }; } }),
       getFolderById: (id) => ctx.DriveApp.createFolder('Birddex Photos'),
-      getFileById: (id) => ({ setTrashed: (t) => { files[id].trashed = t; } })
+      getFileById: (id) => ({ setTrashed: (t) => { files[id].trashed = t; }, getBlob: () => ({ getContentType: () => files[id].blob.type, getBytes: () => files[id].blob.bytes }) })
     },
     console
   };
@@ -174,6 +174,16 @@ test('photo upload stores a public Drive file and a row; duplicate id is ignored
   call('deletePhoto', { id: 'p1' });
   assert.strictEqual(files.file1.trashed, true);
   assert.strictEqual(call('getData').data.Photos.length, 0);
+});
+
+test('photoData returns the stored photo as a data URL, only for known photo ids', () => {
+  const { call } = makeEnv();
+  const dataUrl = 'data:image/jpeg;base64,' + Buffer.from('fakejpeg').toString('base64');
+  call('uploadPhoto', { id: 'p9', species: 'Barred Owl', dataUrl });
+  const r = call('photoData', { id: 'p9' });
+  assert.ok(r.ok, r.error);
+  assert.strictEqual(r.data.dataUrl, dataUrl);
+  assert.strictEqual(call('photoData', { id: 'nope' }).ok, false);
 });
 
 test('rejects non-image uploads', () => {

@@ -8,3 +8,4 @@ Run from the repo root after downloading a fresh eBird bar chart for Gwinnett Co
 
 
 Manual overrides (rarity bumps, Backyard list, excluded escapes) live inside the scripts.
+    python3 tools/4_add_card_data.py   # types + facts for Birddex cards

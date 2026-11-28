@@ -61,6 +61,9 @@ def handle(action, p):
     if action == 'setSetting': DB['Settings'][p['key']] = p['value'] if isinstance(p['value'], str) else json.dumps(p['value']); return {}
     if action == 'uploadPhoto':
         rec = {k: p.get(k, '') for k in ['id', 'species', 'takenAt', 'sightingId', 'caption']}; rec['fileId'] = 'up' + p['id']; DB['Photos'].append(rec); return rec
+    if action == 'photoData':
+        import base64
+        return {'id': p['id'], 'dataUrl': 'data:image/jpeg;base64,' + base64.b64encode(jpeg('pd' + p['id'], 1200, 900)).decode()}
     if action == 'deletePhoto': DB['Photos'][:] = [r for r in DB['Photos'] if r['id'] != p['id']]; return {}
     if action == 'taxonomy': return {'Northern Cardinal': {'sci': 'Cardinalis cardinalis', 'code': 'norcar'}}
     if action == 'calls': return [
@@ -135,9 +138,17 @@ with sync_playwright() as pw:
     page.fill('#notes', 'Under the holly, flicking its tail')
     shot(page, '06-log-filled')
     page.click('#saveBtn')
-    page.wait_for_selector('.celebrate')
-    shot(page, '07-celebrate')
-    page.click('.celebrate button')
+    page.wait_for_selector('.card-stage.flipped')
+    page.wait_for_timeout(1200)
+    shot(page, '07-card-reveal')
+    with page.expect_download() as dl:
+        page.click('.card-actions [data-a="save"]')
+    d = dl.value
+    assert d.suggested_filename.endswith('hermit-thrush.png'), d.suggested_filename
+    path = d.path(); assert os.path.getsize(path) > 50000, os.path.getsize(path)
+    from PIL import Image as _I; im = _I.open(path); assert im.size == (1080, 1512), im.size
+    im.save(os.path.join(SHOTS, '07b-card-export.png'))
+    page.click('.card-actions [data-a="close"]')
     for _ in range(40):
         if any(p['species'] == 'Hermit Thrush' for p in DB['Photos']): break
         page.wait_for_timeout(100)
@@ -146,6 +157,17 @@ with sync_playwright() as pw:
     hs = [s for s in DB['Sightings'] if s['species'] == 'Hermit Thrush'][0]
     assert str(hs['tempF']) == '51' and hs['weather'] == 'Partly cloudy', hs
 
+    # Seen-only new species still gets the normal celebration
+    page.click('#fab'); page.wait_for_selector('#pickQ')
+    page.fill('#pickQ', 'brown creeper'); page.click('[data-pick="Brown Creeper"]')
+    page.click('#saveBtn'); page.wait_for_selector('.celebrate')
+    page.click('.celebrate button')
+    # View card for an already-photographed bird (photo comes through backend photoData)
+    page.goto(f'http://127.0.0.1:{PORT}/#/bird/{card}'); page.wait_for_selector('[data-act="card"]')
+    assert page.locator('.type-badge').count() >= 1 and page.locator('.fact-card').count() == 1
+    page.click('[data-act="card"]'); page.wait_for_selector('.card-stage.shown'); page.wait_for_timeout(1200)
+    shot(page, '07c-card-view')
+    page.click('.card-actions [data-a="close"]')
     page.goto(f'http://127.0.0.1:{PORT}/#/journal'); page.wait_for_selector('.list')
     shot(page, '08-journal')
     page.click('[data-tab="feeders"]'); page.wait_for_timeout(300)

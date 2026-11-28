@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.0.3, 2026-11-28)
+## Status (v1.1.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -21,6 +21,12 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - Weather: Open-Meteo forecast (past 7 days) or archive API, at the home location's coordinates.
 - Service worker is network-first and revalidates every same-origin request (`cache: 'no-cache'`), because GitHub Pages' 10-minute HTTP cache otherwise served stale ES modules. A new SW triggers one automatic reload. Bump `CACHE` in `docs/sw.js`, the `?v=` in index.html and the version in settings.js on every release.
 - Wikipedia thumbnails (thumb.wikimedia.org) must be used exactly as returned. Rewriting the size in the URL makes them fail (v1.0.1 fix).
+
+## Birddex cards (v1.1.0)
+- `docs/js/card.js` draws an original card design on a 1080×1512 canvas, so the on-screen card and the PNG export match. It deliberately doesn't copy the Pokédex frame or Pokémon type names (Mat's request was "like Pokémon"; we agreed on an original design).
+- Triggered in log.js when a save adds the first photo of a species (reveal flip). The bird page has "View Birddex card". Seen-only new species still get the old celebrate().
+- Export needs a CORS-clean image: the just-taken local data URL, or the backend `photoData` action (returns the Drive file as a data URL, cached in IndexedDB `pd:<photoId>`). Drive thumbnail fallback is display-only.
+- Types and facts live in `tools/card_data.py` → `tools/4_add_card_data.py` → species.json `types`/`fact` plus `docs/data/types.json`. Facts were written for Birddex; specific claims spot-checked (Savannah Sparrow naming, Red-eyed Vireo 22,197 songs, Brown Thrasher 1,100+ songs).
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

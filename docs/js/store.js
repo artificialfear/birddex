@@ -57,6 +57,7 @@ export const state = {
   byName: new Map(),
   byNum: new Map(),
   taxonomy: {},           // name -> {sci, code}
+  types: {},              // type id -> {label, icon, color}
   Sightings: [],
   Photos: [],
   Feeders: [],
@@ -72,7 +73,8 @@ let version = 0;
 const emit = () => { version++; listeners.forEach(fn => fn()); };
 
 export async function loadSpecies() {
-  const res = await fetch('data/species.json');
+  const [res, types] = await Promise.all([fetch('data/species.json'), fetch('data/types.json').then(r => r.json()).catch(() => ({}))]);
+  state.types = types;
   state.species = await res.json();
   state.species.forEach(s => { state.byName.set(s.name, s); state.byNum.set(s.n, s); });
 }
