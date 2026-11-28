@@ -138,7 +138,9 @@ with sync_playwright() as pw:
     page.wait_for_selector('.celebrate')
     shot(page, '07-celebrate')
     page.click('.celebrate button')
-    page.wait_for_timeout(1500)
+    for _ in range(40):
+        if any(p['species'] == 'Hermit Thrush' for p in DB['Photos']): break
+        page.wait_for_timeout(100)
     assert any(s['species'] == 'Hermit Thrush' for s in DB['Sightings']), 'sighting reached backend'
     assert any(p['species'] == 'Hermit Thrush' for p in DB['Photos']), 'photo reached backend'
     hs = [s for s in DB['Sightings'] if s['species'] == 'Hermit Thrush'][0]

@@ -1,5 +1,5 @@
 // Network-first service worker: always fresh when online, still opens offline.
-const CACHE = 'birddex-v1.0.2';
+const CACHE = 'birddex-v1.0.3';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'data/species.json', 'icons/icon-192.png',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/media.js', 'js/awards.js', 'js/theme.js',
   'js/views/common.js', 'js/views/dex.js', 'js/views/bird.js', 'js/views/log.js', 'js/views/journal.js',

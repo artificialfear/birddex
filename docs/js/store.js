@@ -146,10 +146,12 @@ export async function sync() {
   }
 }
 
-let flushing = false;
+let flushing = false, flushAgain = false;
 export async function flush(inner = false) {
-  if (!config.api || flushing) return;
+  if (!config.api) return;
+  if (flushing) { flushAgain = true; return; } // changes queued mid-upload get sent right after
   flushing = true;
+  flushAgain = false;
   try {
     for (const op of await outbox.all()) {
       try {
@@ -171,6 +173,7 @@ export async function flush(inner = false) {
     await persist();
     if (!inner) { if (!state.pending && state.sync !== 'error') state.sync = 'idle'; emit(); }
   }
+  if (flushAgain && state.sync !== 'offline' && state.sync !== 'error') return flush(inner);
 }
 
 function applyLocal(op) {

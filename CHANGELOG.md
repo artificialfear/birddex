@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3 — 2026-11-28
+- Photos saved right after a sighting now upload immediately instead of waiting up to 30 seconds.
+
 ## 1.0.2 — 2026-11-28
 - Updates now reach phones right away instead of after a cache delay.
 
