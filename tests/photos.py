@@ -61,7 +61,7 @@ def check(cond, msg):
     if not cond: fails.append(msg)
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(channel='chromium')
+    browser = pw.chromium.launch(channel='chromium', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
     page = ctx.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -107,11 +107,11 @@ with sync_playwright() as pw:
     page.screenshot(path=os.path.join(SHOTS, 'p1-log-formats.png'))
     dims = page.evaluate("[...document.querySelectorAll('#thumbs .t.ok img')].map(i => [i.naturalWidth, i.naturalHeight])")
     check(len(dims) == 2, f'HEIC and CR3 both converted ({dims})')
-    check(any(d == [1200, 1600] for d in dims), 'HEIC converted to a 1600px JPEG')
-    check(any(d == [1600, 1067] for d in dims), 'CR3 used its large embedded preview, not the tiny thumbnail')
+    check(any(d == [1800, 2400] for d in dims), 'HEIC converted to a 2400px JPEG')
+    check(any(d == [1800, 1200] for d in dims), 'CR3 used its large embedded preview, not the tiny thumbnail')
     check(page.locator('#thumbs .t.bad').count() == 1, 'Unreadable file is flagged on its thumbnail')
     page.click('#saveBtn')
-    page.wait_for_selector('.card-stage', timeout=10000)
+    page.wait_for_selector('.card-stage', timeout=30000)
     page.wait_for_timeout(1500)
     page.screenshot(path=os.path.join(SHOTS, 'p2-card.png'))
     page.wait_for_function("document.querySelector('.sync-dot') === null || true")

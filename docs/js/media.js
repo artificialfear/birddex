@@ -210,6 +210,9 @@ async function decodeToJpeg(blob, max = 1600, quality = 0.85) {
 }
 export const resizePhoto = async (file, max, q) => (await decodeToJpeg(file, max, q)).dataUrl;
 
+/** Full frames are kept at up to 2400px so a bird can still be cropped out of them later. */
+const FULL_MAX = 2400;
+
 let heicP;
 function loadHeic() {
   return (heicP ||= new Promise((res, rej) => {
@@ -230,9 +233,9 @@ async function rawPreview(file) {
   let best = null;
   for (const st of starts) {
     try {
-      const r = await decodeToJpeg(new Blob([buf.subarray(st)], { type: 'image/jpeg' }));
-      if (!best || r.width * r.height > best.width * best.height) best = { ...r, exif: await exifDate(new Blob([buf.subarray(st, st + 262144)])) };
-      if (best.width >= 1600) break;
+      const blob = new Blob([buf.subarray(st)], { type: 'image/jpeg' });
+      const r = await decodeToJpeg(blob, FULL_MAX);
+      if (!best || r.width * r.height > best.width * best.height) best = { ...r, blob, exif: await exifDate(new Blob([buf.subarray(st, st + 262144)])) };
     } catch { /* not a decodable JPEG; keep looking */ }
   }
   if (!best) throw new Error('raw');
@@ -248,16 +251,17 @@ export async function readPhoto(file) {
   try {
     if (isRaw(file)) {
       const r = await rawPreview(file);
-      return { dataUrl: r.dataUrl, exif: r.exif };
+      return { dataUrl: r.dataUrl, exif: r.exif, source: r.blob };
     }
     if (isHeic(file, head)) {
       const heic2any = await loadHeic();
       const jpg = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
-      const r = await decodeToJpeg(Array.isArray(jpg) ? jpg[0] : jpg);
-      return { dataUrl: r.dataUrl, exif: null };
+      const blob = Array.isArray(jpg) ? jpg[0] : jpg;
+      const r = await decodeToJpeg(blob, FULL_MAX);
+      return { dataUrl: r.dataUrl, exif: null, source: blob };
     }
-    const r = await decodeToJpeg(file);
-    return { dataUrl: r.dataUrl, exif: await exifDate(file) };
+    const r = await decodeToJpeg(file, FULL_MAX);
+    return { dataUrl: r.dataUrl, exif: await exifDate(file), source: file };
   } catch (e) {
     const kind = isRaw(file) ? 'RAW file' : isHeic(file, head) ? 'HEIC photo' : 'photo';
     throw new Error(kind === 'photo' ? `Couldn’t open ${file.name}. It may be damaged or not a photo.` : `Couldn’t read this ${kind} (${file.name}). Try the JPEG version.`);

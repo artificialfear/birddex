@@ -1,6 +1,9 @@
 // Log-a-sighting sheet, sighting editor, photo lightbox, and the "new bird!" celebration.
 import { esc, icon, localStamp, toast, $, $$, RARITY_XP, fmtDate, trackOverlay } from '../util.js';
 import { state, save, remove, mutate, newId, speciesStat, nowFreq, isOutOfSeason, scopeList } from '../store.js';
+import { autoZoom } from '../finder.js';
+import { onLongPress, openCropper } from '../cropper.js';
+import { isCrop, fullIdOf } from '../store.js';
 import { hydrateImages, weatherAt, readPhoto, photoUrl, photoTag, refImage, stopAudio } from '../media.js';
 import { rarityPill, thumb } from './common.js';
 import { setCover } from './bird.js';
@@ -53,7 +56,7 @@ export function openLog(opts = {}) {
       <label class="field"><span>Notes</span><textarea class="input" id="notes" placeholder="Behavior, where it was, anything memorable">${esc(opts.notes || '')}</textarea></label>
       <div class="field"><span>Photos</span>
         <div class="thumbs" id="thumbs"><label class="add-photo" title="Add photos">${icon.camera}<input type="file" id="file" accept="image/*" multiple hidden></label></div>
-        <div class="tiny muted" style="margin-top:6px">Photos are resized to 1600px before upload. The photo’s own date/time is used when it has one.</div>
+        <div class="tiny muted" style="margin-top:6px">Birddex zooms in on the bird for the Dex photo and keeps the full photo too. Tap <b>Zoomed</b> to use just the full photo. The photo’s own date/time is used when it has one.</div>
       </div>
       <div class="weather-chip" id="wx"></div>
       <div class="row"><button class="btn grow" id="saveMore">Save & log another</button><button class="btn primary grow" id="saveBtn">Save</button></div>
@@ -87,7 +90,7 @@ export function openLog(opts = {}) {
   const drawThumbs = () => {
     const box = $('#thumbs', el);
     $$('.t', box).forEach(t => t.remove());
-    box.insertAdjacentHTML('afterbegin', photos.map((p, i) => `<div class="t ${p.status}">${p.status === 'ok' ? `<img src="${p.dataUrl}" alt="">` : `<div class="t-msg">${p.status === 'reading' ? 'Reading…' : 'Can’t read'}</div>`}<button data-rm="${i}" aria-label="Remove">×</button></div>`).join(''));
+    box.insertAdjacentHTML('afterbegin', photos.map((p, i) => `<div class="t ${p.status}">${p.status === 'ok' ? `<img src="${p.zoom && p.useZoom ? p.zoom.dataUrl : p.dataUrl}" alt="">` : `<div class="t-msg">${p.status === 'reading' ? 'Reading…' : 'Can’t read'}</div>`}${p.finding ? '<span class="t-tag">Finding bird…</span>' : p.zoom ? `<button class="t-zoom ${p.useZoom ? 'on' : ''}" data-zoom="${i}" aria-label="Toggle zoom">${p.useZoom ? 'Zoomed' : 'Full'}</button>` : ''}<button data-rm="${i}" aria-label="Remove">×</button></div>`).join(''));
   };
   let wxTimer;
   const previewWx = () => {
@@ -109,24 +112,32 @@ export function openLog(opts = {}) {
     photos.push(...added);
     drawThumbs();
     for (const p of added) {
-      const job = readPhoto(p.file).then(r => { p.dataUrl = r.dataUrl; p.exif = r.exif; p.status = 'ok'; },
+      const job = readPhoto(p.file).then(r => { p.dataUrl = r.dataUrl; p.exif = r.exif; p.status = 'ok'; p.source = r.source; },
         err => { p.status = 'bad'; p.error = err.message; toast(err.message, 5000); });
       p.job = job;
       await job;
       delete p.file;
       if (!photos.includes(p)) continue;
       if (p.exif && !tsTouched && photos.filter(x => x.status === 'ok')[0] === p) { $('#ts', el).value = p.exif; previewWx(); toast('Using the photo’s date & time'); }
+      if (p.status === 'ok' && p.source) {
+        // Zoom in on the bird, cropping from the full-resolution file so it stays sharp. The full frame is kept too.
+        p.finding = true;
+        p.zoomJob = autoZoom(p.source).then(z => { if (z) { p.zoom = z; p.useZoom = true; } })
+          .catch(err => console.warn('Bird finder', err))
+          .finally(() => { p.finding = false; delete p.source; if (photos.includes(p)) drawThumbs(); });
+      }
       drawThumbs();
     }
   });
   el.addEventListener('click', e => {
-    const t = e.target.closest('[data-pick],[data-act],[data-step],[data-rm],[data-sex]');
+    const t = e.target.closest('[data-pick],[data-act],[data-step],[data-rm],[data-sex],[data-zoom]');
     if (!t) return;
     if (t.dataset.pick) { species = t.dataset.pick; drawPicked(); }
     if (t.dataset.sex !== undefined) { sex = t.dataset.sex; $$('#sexSeg button', el).forEach(b => b.classList.toggle('on', b === t)); }
     if (t.dataset.act === 'change') { species = ''; drawPicked(); $('#pickQ', el).focus(); }
     if (t.dataset.step) { const c = $('#count', el); c.value = Math.max(1, (parseInt(c.value) || 1) + Number(t.dataset.step)); }
     if (t.dataset.rm) { photos.splice(Number(t.dataset.rm), 1); drawThumbs(); }
+    if (t.dataset.zoom) { const p = photos[Number(t.dataset.zoom)]; p.useZoom = !p.useZoom; drawThumbs(); toast(p.useZoom ? 'Zoomed in on the bird (full photo kept too)' : 'Using the full photo only'); }
   });
 
   const doSave = async more => {
@@ -146,15 +157,23 @@ export function openLog(opts = {}) {
       tempF: wx?.tempF ?? '', weather: wx?.weather || '', createdAt: new Date().toISOString(), sex
     };
     await Promise.all(photos.map(p => p.job));
+    if (photos.some(p => p.finding)) {
+      // give the bird finder a few seconds; if it's still working, save the full photos without the zoom
+      toast('Zooming in on the bird…', 2000);
+      await Promise.race([Promise.all(photos.map(p => p.zoomJob)), new Promise(r => setTimeout(r, 8000))]);
+    }
     const good = photos.filter(p => p.status === 'ok');
     await save('Sightings', rec);
     let firstShot = null;
     for (const p of good) {
       try {
-        const dataUrl = p.dataUrl;
-        const shot = { id: newId(), species: sp.name, takenAt: p.exif || ts, sightingId: rec.id, caption: '', dataUrl, sex: sex === 'MF' ? '' : sex };
-        if (!firstShot) firstShot = { id: shot.id, takenAt: shot.takenAt, localData: dataUrl, sex: shot.sex };
+        const shot = { id: newId(), species: sp.name, takenAt: p.exif || ts, sightingId: rec.id, caption: '', dataUrl: p.dataUrl, sex: sex === 'MF' ? '' : sex };
+        // The zoomed crop is its own photo (id "<full id>-crop") so it can be the Dex/card picture; the full frame is kept.
+        const crop = p.zoom && p.useZoom ? { ...shot, id: shot.id + '-crop', dataUrl: p.zoom.dataUrl } : null;
+        const lead = crop || shot;
+        if (!firstShot) firstShot = { id: lead.id, takenAt: lead.takenAt, localData: lead.dataUrl, sex: lead.sex };
         await mutate('uploadPhoto', shot);
+        if (crop) await mutate('uploadPhoto', crop);
       } catch (err) { toast('A photo couldn’t be saved: ' + err.message, 4500); }
     }
     const oos = isOutOfSeason(sp, new Date(ts));
@@ -221,8 +240,11 @@ export function openLightbox(species, photoId) {
   if (!p) return;
   const lb = document.createElement('div');
   lb.className = 'lightbox';
-  lb.innerHTML = `<div class="lb-img">${photoTag(p, 2000, `alt="${esc(species)}"`)}</div>
+  const full = isCrop(p) ? state.Photos.find(x => x.id === fullIdOf(p)) : null;
+  lb.innerHTML = `<div class="lb-img">${photoTag(p, 2000, `alt="${esc(species)}" class="lb-photo"`)}</div>
+    <div class="lb-hint">${isCrop(p) ? 'Zoomed-in copy · ' : ''}Long-press a bird to crop it</div>
     <div class="lb-bar"><div class="grow"><b>${esc(species)}</b><div class="small" style="opacity:.75">${p.takenAt ? fmtDate(p.takenAt, { year: true }) : ''}</div></div>
+    ${full ? '<button class="btn" data-a="full">Full photo</button>' : ''}
     ${state.byName.get(species)?.dimorphic ? `<button class="btn ${p.sex === 'M' ? 'primary' : ''}" data-a="sexM">♂</button><button class="btn ${p.sex === 'F' ? 'primary' : ''}" data-a="sexF">♀</button>` : ''}
     <button class="btn" data-a="cover">${icon.star} Dex photo</button>
     ${p.fileId ? `<a class="btn" target="_blank" rel="noopener" href="https://drive.google.com/file/d/${esc(p.fileId)}/view">Full size</a>` : ''}
@@ -230,10 +252,12 @@ export function openLightbox(species, photoId) {
     <button class="btn" data-a="close" aria-label="Close">${icon.close}</button></div>`;
   document.body.appendChild(lb);
   const closeLb = trackOverlay(() => lb.remove());
+  onLongPress(lb.querySelector('.lb-photo'), pt => openCropper(species, p, pt));
   lb.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (e.target.classList.contains('lb-img') || a === 'close') return closeLb();
     if (a === 'cover') { await setCover(species, p.id); closeLb(); }
+    if (a === 'full') { closeLb(); setTimeout(() => openLightbox(species, full.id), 50); }
     if (a === 'sexM' || a === 'sexF') {
       if (!p.fileId) return toast('Wait for the photo to finish uploading, then tag it');
       const v = a === 'sexM' ? 'M' : 'F';

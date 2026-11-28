@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.6.0, 2026-11-28)
+## Status (v1.7.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -53,6 +53,15 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 ## v1.6.0
 - Journal gets a default **Photos** tab (Mat chose "new first tab" and all four stat groups). journal.js `photosView()`/`photoGrid()`, its own state `pui` (the scope is shared with the Dex via localStorage `bd.scope`). Cards use `photoTag(cover)`; the ♂/♀ marks show *photo* coverage, not sightings. e2e checks the count against Backyard photos, newest-first sort, search and A–Z sort.
 - listen.js HELP.blocked detects Brave via `navigator.brave` and gives Brave's steps.
+
+## v1.7.0 (auto-zoom + long-press crop)
+- Mat chose: sharp crop + keep the original; long-press gives a tight rectangle (not a background cut-out, since there's no reliable free model for that); long-press crops save to the phone only (not into Birddex).
+- Model: `docs/finder/centernet.{json,bin}` (MB3-CenterNet COCO, class 14 = bird; from @vladmandic/human-models, MIT; see finder/NOTICE.md). Input 512×512 RGB 0–255, output `tower_0/detections` [100×6: x1,y1,x2,y2,score,class] in 512 px. `finder-worker.js` loads the files itself because tf's default loader throws on its mixed float16/float32 weights. The SW serves `/finder/` cache-first from the permanent model cache, like `/birdnet/`.
+- `js/finder.js`: `findBirds()` looks at the whole frame, then four overlapping 60% tiles if nothing scores ≥0.4 (for small, distant birds), then NMS. `zoomBox()` gives a 4:3 box with the bird filling ~62%, at least 640px, and skips the crop if the bird already fills >30% of the frame. `autoZoom()` crops from the full-resolution source (RAW: the largest embedded JPEG, no longer capped at 1600; HEIC: the decoded blob).
+- Crops are saved as separate Photos rows with id `<fullId>-crop` (no backend change). store.js `isCrop`/`fullIdOf`; the sort puts a crop ahead of its own full frame, so it becomes the cover; `g.shots` counts a crop+full pair as one. Full frames are kept at up to 2400px (`FULL_MAX`).
+- Save waits up to 8 s for the finder, then saves without the zoom.
+- `js/cropper.js`: `onLongPress` (550 ms, cancelled by moving more than 12 px), `boxForPress` (the bird containing or nearest the press, plus 12% padding; otherwise a box centred on the press), and an editor with move and corner handles that saves to Downloads or opens the share sheet. The source image comes from `cleanPhotoUrl` (card.js) so the canvas isn't tainted.
+- tests/zoom.py downloads darknet's eagle.jpg at test time (not committed), pastes it small into a 4000×2667 frame, and checks: zoomed thumbnail, 2400px full frame, 4:3 crop taken from the full resolution, one-shot counting, Full photo button, long-press box overlapping the bird, corner resize, and the downloaded JPEG.
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

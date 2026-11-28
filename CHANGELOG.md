@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 — 2026-11-28
+- **Auto-zoom on the bird.** When a photo is added, a small bird-finder model (4 MB, downloaded once, runs on the phone) finds the bird and saves a sharp close-up cut from the full-resolution file. The close-up becomes the Dex and card photo, and the full photo is kept too (now saved at up to 2400px). Tap **Zoomed** on a thumbnail to use the full photo instead.
+- **Long-press to crop.** In the photo viewer, long-press a bird to get a tight box around it. Drag the box or its corners to adjust, then **Save to phone** (or **Share**). Zoomed photos have a **Full photo** button.
+- A close-up and its full photo count as one photo in the Journal.
+
 ## 1.6.0 — 2026-11-28
 - **Journal → Photos** (new first tab): every bird Chris has photographed, shown with his own pictures in a Dex-style grid. It has the Backyard/Local/County switch, an X-of-Y photographed progress bar, ♂♀ photo pairs, photos by rarity, total photos, newest photo, and most-photographed bird. It can be searched and sorted (newest, Dex #, rarity, most photos, A–Z). Tap a bird to open its page and photos.
 - **Brave help:** if Brave blocks the microphone, Sound ID now shows Brave's own steps instead of Chrome's.

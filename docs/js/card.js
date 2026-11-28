@@ -18,7 +18,7 @@ let typesP;
 const loadTypes = () => (typesP ||= (Object.keys(state.types || {}).length ? Promise.resolve(state.types) : fetch('data/types.json').then(r => r.json())));
 
 /* ---------- photo source that canvas can export ---------- */
-async function cleanPhotoUrl(photo) {
+export async function cleanPhotoUrl(photo) {
   if (!photo) return '';
   if (photo.localData) return photo.localData;
   const key = 'pd:' + photo.id;

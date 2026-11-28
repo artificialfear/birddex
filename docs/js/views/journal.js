@@ -30,9 +30,9 @@ function photosView() {
   const dimo = list.filter(sp => sp.dimorphic);
   const pairs = dimo.filter(sp => { const g = speciesStat(sp.name); return g.malePhoto && g.femalePhoto; }).length;
   const needPhoto = list.filter(sp => { const g = speciesStat(sp.name); return g.seen && !g.photographed; }).length;
-  const totalPhotos = state.Photos.length;
+  const totalPhotos = all.reduce((n, [, g]) => n + g.shots, 0);
   const latest = all.map(([n, g]) => [n, newest(g)]).sort((a, b) => b[1].localeCompare(a[1]))[0];
-  const most = [...all].sort((a, b) => b[1].photos.length - a[1].photos.length)[0];
+  const most = [...all].sort((a, b) => b[1].shots - a[1].shots)[0];
   const counts = ['Backyard', 'Local', 'County'].map(sc => [sc, scopeList(sc).filter(sp => speciesStat(sp.name).photographed).length, scopeList(sc).length]);
   return `
   <div class="seg" id="pscope">${counts.map(([sc, got, n]) => `<button data-pscope="${sc}" class="${pui.scope === sc ? 'on' : ''}">${sc} <span class="muted small">${got}/${n}</span></button>`).join('')}</div>
@@ -52,7 +52,7 @@ function photosView() {
     <div class="t"><b>${totalPhotos}</b><span>Photos</span></div>
     <div class="t"><b>${all.length}</b><span>Species photographed</span></div>
     <div class="t"><b>${latest ? fmtDate(latest[1]) : '–'}</b><span>Newest${latest ? ' · ' + esc(latest[0]) : ''}</span></div>
-    <div class="t"><b>${most[1].photos.length}</b><span>Most photos · ${esc(most[0])}</span></div>
+    <div class="t"><b>${most[1].shots}</b><span>Most photos · ${esc(most[0])}</span></div>
   </div>
   <div class="search"><span>${icon.search}</span><input class="input" id="photoSearch" type="search" placeholder="Search photographed birds" value="${esc(pui.q)}" autocomplete="off"></div>
   <div class="chips" style="margin-top:10px">
@@ -77,7 +77,7 @@ function photoGrid(inScope) {
     new: (a, b) => newest(g(b)).localeCompare(newest(g(a))),
     num: (a, b) => a.n - b.n,
     rarity: (a, b) => ri(b) - ri(a) || a.n - b.n,
-    most: (a, b) => g(b).photos.length - g(a).photos.length || a.n - b.n,
+    most: (a, b) => g(b).shots - g(a).shots || a.n - b.n,
     az: (a, b) => a.name.localeCompare(b.name)
   };
   list = [...list].sort(sorts[pui.sort] || sorts.new);
@@ -87,7 +87,7 @@ function photoGrid(inScope) {
     return `<a class="dex-card photo-card r-${sp.rarity} seen ${sp.rarity === 'Legendary' ? 'legendary' : ''}" href="#/bird/${sp.n}">
       <div class="img">${photoTag(s.cover, 500, `alt="${esc(sp.name)}"`)}
         <span class="num">#${pad3(sp.n)}</span>
-        <span class="status"><i class="cam count" title="${s.photos.length} photo${s.photos.length > 1 ? 's' : ''}">${icon.camera}<em>${s.photos.length}</em></i></span>
+        <span class="status"><i class="cam count" title="${s.shots} photo${s.shots > 1 ? 's' : ''}">${icon.camera}<em>${s.shots}</em></i></span>
         ${sp.dimorphic ? `<span class="sexes"><b class="${s.malePhoto ? 'on' : ''}" title="Male photo">♂</b><b class="${s.femalePhoto ? 'on' : ''}" title="Female photo">♀</b></span>` : ''}
       </div>
       <div class="nm"><span class="gem"></span><span>${esc(sp.name)}<small class="pdate">${fmtDate(newest(s), { year: true })}</small></span></div>

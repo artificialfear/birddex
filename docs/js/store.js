@@ -252,6 +252,10 @@ export function home() {
   return h && isFinite(h.lat) ? h : DEFAULT_HOME;
 }
 
+/** Zoomed crops are saved as their own photos with id "<full photo id>-crop". */
+export const isCrop = p => !!p && /-crop$/.test(p.id);
+export const fullIdOf = p => p.id.replace(/-crop$/, '');
+
 /** Per-species stats built from sightings + photos. Memoized by data version. */
 let memoVersion = -1, memo = null;
 export function stats() {
@@ -272,7 +276,9 @@ export function stats() {
   const has = (v, x) => String(v || '').includes(x);
   const favs = settingJSON('favorites', {});
   for (const [name, g] of by) {
-    g.photos.sort((a, b) => (b.takenAt || b.createdAt || '').localeCompare(a.takenAt || a.createdAt || ''));
+    // newest first; a zoomed crop sorts ahead of its own full frame so it becomes the Dex/card picture
+    g.photos.sort((a, b) => (b.takenAt || b.createdAt || '').localeCompare(a.takenAt || a.createdAt || '') || isCrop(b) - isCrop(a));
+    g.shots = g.photos.filter(p => !isCrop(p) || !g.photos.some(q => q.id === fullIdOf(p))).length; // a crop + its full frame = one shot
     g.cover = g.photos.find(p => p.id === favs[name]) || g.photos[0] || null;
     g.seen = g.sightings.length > 0 || g.photos.length > 0;
     g.photographed = g.photos.length > 0;
