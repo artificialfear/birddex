@@ -1,16 +1,16 @@
 // Birddex cards: an original collectible-card design drawn on <canvas>, so the on-screen card
 // and the exported PNG are identical. Shown on a bird's first photo and from its species page.
 import { state, api, kv, ownerName, speciesStat } from './store.js';
-import { esc, icon, toast, MONTHS } from './util.js';
+import { esc, icon, toast, MONTHS, trackOverlay } from './util.js';
 import { stopAudio } from './media.js';
 
 const W = 1080, H = 1512;
 const RARITY = {
-  Common:    { c: '#8b9690', d: '#4f5a54', glow: 'rgba(160,170,165,.55)' },
-  Uncommon:  { c: '#3c9a5a', d: '#1d5c33', glow: 'rgba(60,154,90,.6)' },
-  Rare:      { c: '#2d7dd2', d: '#174a85', glow: 'rgba(45,125,210,.65)' },
-  Epic:      { c: '#8b55d8', d: '#4f2a8f', glow: 'rgba(139,85,216,.7)' },
-  Legendary: { c: '#e0a21b', d: '#8a5a00', glow: 'rgba(240,180,40,.8)' }
+  Common:    { c: '#9a9a9a', d: '#4a4a4a', glow: 'rgba(170,170,170,.5)' },
+  Uncommon:  { c: '#3fbf6a', d: '#1b5e33', glow: 'rgba(63,191,106,.6)' },
+  Rare:      { c: '#3b8eea', d: '#174a85', glow: 'rgba(59,142,234,.65)' },
+  Epic:      { c: '#a36bf0', d: '#4f2a8f', glow: 'rgba(163,107,240,.7)' },
+  Legendary: { c: '#ffd23f', d: '#8a6a00', glow: 'rgba(255,210,63,.85)' }
 };
 const SEASON_LABEL = { 'Year-round': 'Year-round resident', Summer: 'Summer visitor', Winter: 'Winter visitor', Migrant: 'Migrant', Vagrant: 'Rare stray' };
 
@@ -70,25 +70,25 @@ export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes =
   rr(ctx, 0, 0, W, H, 56); ctx.fillStyle = fg; ctx.fill();
 
   // Inner body
-  rr(ctx, 26, 26, W - 52, H - 52, 38); ctx.fillStyle = '#fbf8ef'; ctx.fill();
+  rr(ctx, 26, 26, W - 52, H - 52, 38); ctx.fillStyle = '#121212'; ctx.fill();
   ctx.save(); rr(ctx, 26, 26, W - 52, H - 52, 38); ctx.clip();
 
   // Header band with original arc ornament
   const hg = ctx.createLinearGradient(0, 26, 0, 330);
-  hg.addColorStop(0, '#1c3a2b'); hg.addColorStop(1, '#2f6b4f');
+  hg.addColorStop(0, '#050505'); hg.addColorStop(1, '#1d1d1d');
   ctx.fillStyle = hg; ctx.fillRect(26, 26, W - 52, 330);
-  ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,122,26,.16)'; ctx.lineWidth = 3;
   for (let r = 90; r < 520; r += 44) { ctx.beginPath(); ctx.arc(W - 60, 60, r, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.fillStyle = R.c; ctx.fillRect(26, 352, W - 52, 8);
+  ctx.fillStyle = '#ff7a1a'; ctx.fillRect(26, 352, W - 52, 8);
 
   // Header text
-  ctx.fillStyle = '#e9c46a'; ctx.font = `800 28px ${FONT}`; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ff7a1a'; ctx.font = `800 28px ${FONT}`; ctx.textBaseline = 'alphabetic';
   spaced(ctx, 'BIRDDEX · GWINNETT CO.', 78, 98, 4);
   // rarity pill
   ctx.font = `800 30px ${FONT}`;
   const rl = sp.rarity.toUpperCase(), rw = ctx.measureText(rl).width + 86;
   rr(ctx, W - 78 - rw, 60, rw, 54, 27); ctx.fillStyle = R.c; ctx.fill();
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = sp.rarity === 'Legendary' || sp.rarity === 'Common' ? '#0a0a0a' : '#fff';
   ctx.save(); ctx.translate(W - 78 - rw + 36, 87); ctx.rotate(Math.PI / 4); ctx.fillRect(-9, -9, 18, 18); ctx.restore();
   ctx.fillText(rl, W - 78 - rw + 60, 98);
 
@@ -99,7 +99,7 @@ export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes =
   ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `700 34px ${FONT}`;
   ctx.fillText(`of ${state.species.length}`, 72 + measureBig(ctx, num) + 18, 232);
   const ns = fitText(ctx, sp.name, W - 150, 74, 800, 40);
-  ctx.fillStyle = '#ffffff'; ctx.font = `800 ${ns}px ${FONT}`;
+  ctx.fillStyle = '#ff8a33'; ctx.font = `800 ${ns}px ${FONT}`;
   ctx.fillText(sp.name, 74, 318);
 
   // Photo window with rarity glow
@@ -109,7 +109,7 @@ export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes =
   rr(ctx, px - 10, py - 10, pw + 20, ph + 20, 36); ctx.fillStyle = R.c; ctx.fill();
   ctx.restore();
   ctx.save(); rr(ctx, px, py, pw, ph, 28); ctx.clip();
-  ctx.fillStyle = '#e6e9e1'; ctx.fillRect(px, py, pw, ph);
+  ctx.fillStyle = '#1e1e1e'; ctx.fillRect(px, py, pw, ph);
   const cover = (im, x, w) => {
     const sc = Math.max(w / im.width, ph / im.height);
     const iw = im.width * sc, ih = im.height * sc;
@@ -119,7 +119,7 @@ export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes =
   if (img && img2) {
     const half = pw / 2;
     cover(img, px, half); cover(img2, px + half, half);
-    ctx.fillStyle = '#fbf8ef'; ctx.fillRect(px + half - 3, py, 6, ph);
+    ctx.fillStyle = '#ff7a1a'; ctx.fillRect(px + half - 3, py, 6, ph);
     for (const [sym, x] of [['♂', px + 22], ['♀', px + half + 22]]) {
       rr(ctx, x, py + 20, 62, 62, 18); ctx.fillStyle = 'rgba(15,22,18,.72)'; ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = `900 48px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(sym, x + 31, py + 68); ctx.textAlign = 'left';
@@ -127,7 +127,7 @@ export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes =
   } else if (img) {
     cover(img, px, pw);
   } else {
-    ctx.fillStyle = '#b9c0b8'; ctx.font = `700 40px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillStyle = '#6b6b6b'; ctx.font = `700 40px ${FONT}`; ctx.textAlign = 'center';
     ctx.fillText('Photo loading…', px + pw / 2, py + ph / 2); ctx.textAlign = 'left';
   }
   if (sp.rarity === 'Legendary' || sp.rarity === 'Epic') {
@@ -168,9 +168,9 @@ export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes =
     let mx = W - 70 - 66;
     for (const [sym, on] of [['♀', sexes.female], ['♂', sexes.male]]) {
       ctx.beginPath(); ctx.arc(mx + 33, ty + 33, 31, 0, Math.PI * 2);
-      ctx.fillStyle = on ? '#2f6b4f' : '#e6e9e1'; ctx.fill();
-      ctx.lineWidth = 4; ctx.strokeStyle = on ? '#2f6b4f' : '#c4cbc2'; ctx.stroke();
-      ctx.fillStyle = on ? '#fff' : '#9aa59f'; ctx.font = `900 46px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillStyle = on ? '#ff7a1a' : '#202020'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = on ? '#ff7a1a' : '#3a3a3a'; ctx.stroke();
+      ctx.fillStyle = on ? '#0a0a0a' : '#6b6b6b'; ctx.font = `900 46px ${FONT}`; ctx.textAlign = 'center';
       ctx.fillText(sym, mx + 33, ty + 49); ctx.textAlign = 'left';
       mx -= 78;
     }
@@ -178,16 +178,16 @@ export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes =
 
   // Field note
   const fx = 70, fy = 1124, fw = W - 140, fh = 252;
-  rr(ctx, fx, fy, fw, fh, 26); ctx.fillStyle = '#eef0e6'; ctx.fill();
+  rr(ctx, fx, fy, fw, fh, 26); ctx.fillStyle = '#1c1c1c'; ctx.fill();
   ctx.fillStyle = R.c; rr(ctx, fx, fy, 12, fh, 6); ctx.fill();
-  ctx.fillStyle = '#2f6b4f'; ctx.font = `800 24px ${FONT}`; spaced(ctx, 'FIELD NOTE', fx + 40, fy + 50, 3);
+  ctx.fillStyle = '#ff7a1a'; ctx.font = `800 24px ${FONT}`; spaced(ctx, 'FIELD NOTE', fx + 40, fy + 50, 3);
   let fs = 44, lines;
   do { ctx.font = `500 ${fs}px ${FONT}`; lines = wrap(ctx, sp.fact || '', fw - 80); fs -= 2; } while (lines.length * (fs + 14) > fh - 80 && fs > 24);
-  ctx.fillStyle = '#1c2420';
+  ctx.fillStyle = '#ededed';
   lines.forEach((l, i) => ctx.fillText(l, fx + 40, fy + 102 + i * (fs + 14)));
 
   // Footer
-  ctx.fillStyle = '#6a756f'; ctx.font = `700 28px ${FONT}`;
+  ctx.fillStyle = '#8c8c8c'; ctx.font = `700 28px ${FONT}`;
   ctx.fillText(`${ownerName()}’s Birddex`, 72, H - 66);
   ctx.textAlign = 'right';
   ctx.fillText(`${sp.scope} · ${SEASON_LABEL[sp.season] || sp.season}`, W - 72, H - 66);
@@ -211,22 +211,22 @@ function drawBack(canvas, sp) {
   const fg = ctx.createLinearGradient(0, 0, W, H);
   fg.addColorStop(0, R.c); fg.addColorStop(1, R.d);
   rr(ctx, 0, 0, W, H, 56); ctx.fillStyle = fg; ctx.fill();
-  rr(ctx, 26, 26, W - 52, H - 52, 38); ctx.fillStyle = '#1c3a2b'; ctx.fill();
+  rr(ctx, 26, 26, W - 52, H - 52, 38); ctx.fillStyle = '#0a0a0a'; ctx.fill();
   ctx.save(); rr(ctx, 26, 26, W - 52, H - 52, 38); ctx.clip();
-  ctx.strokeStyle = 'rgba(233,196,106,.16)'; ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(255,122,26,.2)'; ctx.lineWidth = 4;
   for (let r = 60; r < 900; r += 56) { ctx.beginPath(); ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2); ctx.stroke(); }
   ctx.restore();
-  ctx.beginPath(); ctx.arc(W / 2, H / 2 - 40, 190, 0, Math.PI * 2); ctx.fillStyle = '#2f6b4f'; ctx.fill();
-  ctx.lineWidth = 12; ctx.strokeStyle = '#e9c46a'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H / 2 - 40, 190, 0, Math.PI * 2); ctx.fillStyle = '#ff7a1a'; ctx.fill();
+  ctx.lineWidth = 12; ctx.strokeStyle = '#ffb36b'; ctx.stroke();
   // simple original bird emblem
-  ctx.fillStyle = '#f4f1e4';
+  ctx.fillStyle = '#0a0a0a';
   ctx.beginPath(); ctx.ellipse(W / 2 - 20, H / 2 - 10, 105, 80, -0.2, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(W / 2 + 60, H / 2 - 105, 58, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(W / 2 + 110, H / 2 - 120); ctx.lineTo(W / 2 + 165, H / 2 - 100); ctx.lineTo(W / 2 + 110, H / 2 - 84); ctx.fillStyle = '#e9a21b'; ctx.fill();
-  ctx.beginPath(); ctx.arc(W / 2 + 74, H / 2 - 114, 10, 0, Math.PI * 2); ctx.fillStyle = '#1c3a2b'; ctx.fill();
-  ctx.fillStyle = '#e9c46a'; ctx.font = `900 92px ${FONT}`; ctx.textAlign = 'center';
+  ctx.beginPath(); ctx.moveTo(W / 2 + 110, H / 2 - 120); ctx.lineTo(W / 2 + 165, H / 2 - 100); ctx.lineTo(W / 2 + 110, H / 2 - 84); ctx.fillStyle = '#ffd23f'; ctx.fill();
+  ctx.beginPath(); ctx.arc(W / 2 + 74, H / 2 - 114, 10, 0, Math.PI * 2); ctx.fillStyle = '#ff7a1a'; ctx.fill();
+  ctx.fillStyle = '#ff7a1a'; ctx.font = `900 92px ${FONT}`; ctx.textAlign = 'center';
   ctx.fillText('BIRDDEX', W / 2, H / 2 + 290);
-  ctx.font = `700 34px ${FONT}`; ctx.fillStyle = 'rgba(244,241,228,.7)';
+  ctx.font = `700 34px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,.65)';
   ctx.fillText('New card unlocked', W / 2, H / 2 + 350);
   ctx.textAlign = 'left';
 }
@@ -259,6 +259,7 @@ export async function openCard(sp, { reveal = false, photo = null, xp = 0, extra
       <button class="btn primary" data-a="close">Done</button>
     </div>`;
   document.body.appendChild(ov);
+  const close = trackOverlay(() => { ov.remove(); document.body.style.overflow = ''; });
   document.body.style.overflow = 'hidden';
   const front = ov.querySelector('.front'), back = ov.querySelector('.back');
   drawBack(back, sp);
@@ -289,7 +290,7 @@ export async function openCard(sp, { reveal = false, photo = null, xp = 0, extra
     setTimeout(() => ov.querySelector('.card-stage').classList.add('flipped'), 650);
     if (navigator.vibrate) setTimeout(() => navigator.vibrate(sp.rarity === 'Legendary' ? [60, 40, 60, 40, 140] : 50), 900);
   }
-  const close = () => { ov.remove(); document.body.style.overflow = ''; };
+
   const fileName = `birddex-${String(sp.n).padStart(3, '0')}-${sp.name.toLowerCase().replace(/[^a-z]+/g, '-')}.png`;
   const blob = () => new Promise((res, rej) => {
     if (!exportable) return rej(new Error('Connect to the backend to export this card'));

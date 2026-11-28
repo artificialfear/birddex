@@ -108,3 +108,34 @@ export const icon = {
   trash: P('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   ext: P('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>')
 };
+
+/* ---------- Back button closes the top pop-up ----------
+   Each pop-up pushes a history entry when it opens. Android's back button (or browser back)
+   pops that entry, and we close the top pop-up instead of leaving the page. Closing a pop-up
+   with its own button removes its history entry, so the history stays in step. */
+const overlayStack = [];
+let skipPops = 0;
+window.addEventListener('popstate', () => {
+  if (skipPops > 0) { skipPops--; return; }
+  const top = overlayStack.pop();
+  if (top) top.close(true);
+});
+/** Register a pop-up. `remove` takes it off the page. Returns close(), which also tidies history. */
+export function trackOverlay(remove) {
+  const entry = { closed: false };
+  entry.close = fromBack => {
+    if (entry.closed) return;
+    entry.closed = true;
+    const i = overlayStack.indexOf(entry);
+    if (i >= 0) overlayStack.splice(i, 1);
+    remove();
+    if (!fromBack && history.state && history.state.bdOverlay) { skipPops++; history.back(); }
+  };
+  overlayStack.push(entry);
+  history.pushState({ bdOverlay: true }, '');
+  return () => entry.close(false);
+}
+/** Close every open pop-up (used before navigating to another screen). */
+export function closeAllOverlays() {
+  while (overlayStack.length) overlayStack[overlayStack.length - 1].close(false);
+}

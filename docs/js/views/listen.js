@@ -87,7 +87,7 @@ function drawSpectro() {
     const top = Math.floor(bins.length * 0.55); // up to ~13 kHz, where bird song lives
     for (let y = 0; y < h; y++) {
       const v = bins[Math.floor((1 - y / h) * top)] / 255;
-      g.fillStyle = `hsl(${150 - v * 110}, 80%, ${8 + v * 55}%)`;
+      g.fillStyle = `hsl(${12 + v * 30}, 100%, ${3 + v * 58}%)`;
       g.fillRect(w - 2, y, 2, 1);
     }
     S.raf = requestAnimationFrame(step);

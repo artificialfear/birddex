@@ -37,7 +37,7 @@ export function render(params) {
     <div class="num">#${pad3(sp.n)}</div>
     <h2>${esc(sp.name)}</h2>
     ${tax.sci ? `<div class="sci">${esc(tax.sci)}</div>` : ''}
-    <div class="tags">${birdOfDay(localStamp().slice(0, 10)).n === sp.n ? '<span class="pill" style="background:var(--accent);color:#fff">★ Bird of the Day</span>' : ''}${rarityPill(sp.rarity)}<span class="pill">${sp.scope}</span><span class="pill">${esc(sp.season)}</span></div>
+    <div class="tags">${birdOfDay(localStamp().slice(0, 10)).n === sp.n ? '<span class="pill" style="background:var(--accent);color:var(--on-accent)">★ Bird of the Day</span>' : ''}${rarityPill(sp.rarity)}<span class="pill">${sp.scope}</span><span class="pill">${esc(sp.season)}</span></div>
     <div class="type-badges">${(sp.types || []).map(t => state.types[t]).filter(Boolean).map(T => `<span class="type-badge" style="background:${T.color}">${T.icon} ${esc(T.label)}</span>`).join('')}</div>
   </div>
 

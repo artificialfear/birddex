@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 — 2026-11-28
+- **Black and orange theme** across the whole app and the Birddex cards (Chris's pick). New orange-on-black app icon. The light/dark switch was removed.
+- **Back button closes pop-ups.** On Android, Back now closes the open sheet, photo viewer, card or form instead of leaving the screen.
+
 ## 1.2.0 — 2026-11-28
 - **Bird of the Day:** one featured Gwinnett bird each day, on the Dex. Logging it that day earns +15 XP.
 - **Sound ID:** tap 🎙️ to listen. BirdNET runs on the phone (52 MB one-time download, then offline) and lists Gwinnett birds it hears, each with a Log button.

@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.2.0, 2026-11-28)
+## Status (v1.3.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -32,6 +32,10 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - **Bird of the Day** (`docs/js/botd.js`): FNV hash of the local date picks from Backyard+Local species with ≥2% frequency that eBird week, so every device shows the same bird. Merlin's Bird of the Day can't be mirrored: it's personalized per user and has no public feed (explained to Mat).
 - **Sound ID** (`docs/birdnet/`, `docs/js/views/listen.js`): BirdNET acoustic model (CC BY-SA 4.0) and TF.js 4.14 vendored locally. The worker reuses BirdNET Live's MIT spectrogram layer and STFT kernel (credited in NOTICE.md). Predictions every 1.5 s on the last 3 s, limited to Gwinnett species via `gwinnett-map.json`. That map comes from tools/4_add_card_data.py, which handles name aliases (newer eBird names) and *stand-ins* (out-of-range sister species such as Black-capped → Carolina Chickadee). tests/soundid.py runs the real model on a chickadee clip (expects Carolina Chickadee >0.5).
 - **Sexes**: `dimorphic` flag on 100 species (tools/card_data.py DIMORPHIC). Sightings and Photos have a `sex` column (`M`, `F`, `MF`, or blank). The backend adds missing header columns automatically (ensureHeaders_). Complete = seen, plus both sexes if dimorphic. The pair bonus is half the rarity XP. The card splits the photo when both sexes are photographed; a first photo of the second sex triggers an "upgrade" reveal.
+
+## v1.3.0
+- Single black/orange theme. Palette lives in the `:root` block of app.css (`--accent: #ff7a1a`, `--on-accent` for text on orange). Card colors are hard-coded in card.js. Legendary changed to bright gold (#ffd23f) so it doesn't read as the orange accent. theme.js always sets dark; the settings toggle was removed.
+- Back button: `trackOverlay()` in util.js pushes a history entry per pop-up. popstate closes the top one, and closing in-app pops the entry (skipPops guard). Every pop-up must go through it (log sheets, lightbox, celebrate, card overlay, feeder/refill sheets); e2e covers it.
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

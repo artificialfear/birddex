@@ -1,7 +1,5 @@
-import { config } from './store.js';
+// Birddex uses a single black-and-orange theme (Chris's pick).
 export function applyTheme() {
-  const dark = config.theme === 'dark' || (config.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0f1412' : '#f4f5f1');
+  document.documentElement.dataset.theme = 'dark';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#0a0a0a');
 }
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);

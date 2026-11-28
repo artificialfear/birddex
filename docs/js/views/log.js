@@ -1,5 +1,5 @@
 // Log-a-sighting sheet, sighting editor, photo lightbox, and the "new bird!" celebration.
-import { esc, icon, localStamp, toast, $, $$, RARITY_XP, fmtDate } from '../util.js';
+import { esc, icon, localStamp, toast, $, $$, RARITY_XP, fmtDate, trackOverlay } from '../util.js';
 import { state, save, remove, mutate, newId, speciesStat, nowFreq, isOutOfSeason, scopeList } from '../store.js';
 import { hydrateImages, weatherAt, exifDate, resizePhoto, photoUrl, refImage, stopAudio } from '../media.js';
 import { rarityPill, thumb } from './common.js';
@@ -15,7 +15,7 @@ function sheet(html, { onClose } = {}) {
   wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
   document.body.appendChild(wrap);
   document.body.style.overflow = 'hidden';
-  const close = () => { wrap.remove(); document.body.style.overflow = ''; onClose && onClose(); };
+  const close = trackOverlay(() => { wrap.remove(); document.body.style.overflow = ''; onClose && onClose(); });
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
   hydrateImages(wrap);
   return { el: wrap, close };
@@ -219,20 +219,21 @@ export function openLightbox(species, photoId) {
     <button class="btn" data-a="del" aria-label="Delete">${icon.trash}</button>
     <button class="btn" data-a="close" aria-label="Close">${icon.close}</button></div>`;
   document.body.appendChild(lb);
+  const closeLb = trackOverlay(() => lb.remove());
   lb.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (e.target.classList.contains('lb-img') || a === 'close') return lb.remove();
-    if (a === 'cover') { await setCover(species, p.id); lb.remove(); }
+    if (e.target.classList.contains('lb-img') || a === 'close') return closeLb();
+    if (a === 'cover') { await setCover(species, p.id); closeLb(); }
     if (a === 'sexM' || a === 'sexF') {
       if (!p.fileId) return toast('Wait for the photo to finish uploading, then tag it');
       const v = a === 'sexM' ? 'M' : 'F';
       const { localData, ...rec } = p;
       await save('Photos', { ...rec, sex: p.sex === v ? '' : v });
-      toast(p.sex === v ? 'Sex tag removed' : `Tagged as ${v === 'M' ? 'male ♂' : 'female ♀'}`); lb.remove();
+      toast(p.sex === v ? 'Sex tag removed' : `Tagged as ${v === 'M' ? 'male ♂' : 'female ♀'}`); closeLb();
     }
     if (a === 'del') {
       if (!confirm('Delete this photo? It will be moved to the Drive trash.')) return;
-      await mutate('deletePhoto', { id: p.id }); toast('Photo deleted'); lb.remove();
+      await mutate('deletePhoto', { id: p.id }); toast('Photo deleted'); closeLb();
     }
   });
 }
@@ -251,6 +252,7 @@ export async function celebrate(sp, { xp, newSpecies, newPhoto, oos, img }) {
     ${oos ? '<div class="extra out-season">Out-of-season bonus +20</div>' : ''}
     <button class="btn primary block" style="margin-top:10px">Nice!</button></div>`;
   document.body.appendChild(c);
+  const closeC = trackOverlay(() => c.remove());
   if (navigator.vibrate) navigator.vibrate(sp.rarity === 'Legendary' ? [60, 40, 60, 40, 120] : 40);
-  c.addEventListener('click', e => { if (e.target === c || e.target.closest('button')) c.remove(); });
+  c.addEventListener('click', e => { if (e.target === c || e.target.closest('button')) closeC(); });
 }

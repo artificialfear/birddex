@@ -183,8 +183,8 @@ with sync_playwright() as pw:
     page.click('#saveBtn'); page.wait_for_selector('.card-stage.flipped'); page.wait_for_timeout(1500)
     shot(page, '17-card-pair')
     split = page.evaluate("""() => { const c = document.querySelector('.card-face.front'); const g = c.getContext('2d');
-      const px = g.getImageData(540, 700, 1, 1).data; return px[0] > 230 && px[1] > 230 && px[2] > 220; }""")
-    assert split, 'card should show the cream divider between male and female photos'
+      const px = g.getImageData(540, 700, 1, 1).data; return px[0] > 230 && px[1] > 90 && px[1] < 160 && px[2] < 70; }""")
+    assert split, 'card should show the orange divider between male and female photos'
     assert 'Female added' in page.locator('.card-xp').inner_text()
     page.click('.card-actions [data-a="close"]')
     # Sound ID screen with a fake microphone
@@ -195,6 +195,23 @@ with sync_playwright() as pw:
     page.wait_for_timeout(4500)
     shot(page, '18-listen')
     page.click('#micBtn')
+    # Android back button closes the top pop-up instead of leaving the screen
+    page.goto(f'http://127.0.0.1:{PORT}/#/dex'); page.wait_for_selector('.dex-card')
+    page.click('#fab'); page.wait_for_selector('.sheet-wrap')
+    page.go_back(); page.wait_for_timeout(300)
+    assert page.locator('.sheet-wrap').count() == 0 and page.url.endswith('#/dex'), page.url
+    page.goto(f'http://127.0.0.1:{PORT}/#/bird/{card}'); page.wait_for_selector('[data-act="card"]')
+    page.click('[data-act="card"]'); page.wait_for_selector('.card-overlay')
+    page.go_back(); page.wait_for_timeout(300)
+    assert page.locator('.card-overlay').count() == 0 and f'#/bird/{card}' in page.url, page.url
+    page.locator('[data-photo]').first.click(); page.wait_for_selector('.lightbox')
+    page.go_back(); page.wait_for_timeout(300)
+    assert page.locator('.lightbox').count() == 0 and f'#/bird/{card}' in page.url, page.url
+    # closing with the X keeps history tidy: one back now leaves the bird page as normal
+    page.click('[data-act="card"]'); page.wait_for_selector('.card-overlay')
+    page.click('.card-actions [data-a="close"]'); page.wait_for_timeout(300)
+    page.go_back(); page.wait_for_timeout(400)
+    assert f'#/bird/{card}' not in page.url, page.url
     # Seen-only new species still gets the normal celebration
     page.click('#fab'); page.wait_for_selector('#pickQ')
     page.fill('#pickQ', 'brown creeper'); page.click('[data-pick="Brown Creeper"]')

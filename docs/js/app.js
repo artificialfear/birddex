@@ -1,5 +1,5 @@
 // Birddex — app shell, router and setup-link handling.
-import { $, esc, icon } from './util.js';
+import { $, esc, icon, closeAllOverlays } from './util.js';
 import { state, init, onChange, config, setConfig, ownerName, sync } from './store.js';
 import { applyTheme } from './theme.js';
 import { stopAudio } from './media.js';
@@ -83,7 +83,7 @@ function drawSync() {
 }
 
 shell();
-window.addEventListener('hashchange', () => render());
+window.addEventListener('hashchange', () => { closeAllOverlays(); render(); });
 let rerenderTimer;
 onChange(() => {
   drawSync();

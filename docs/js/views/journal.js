@@ -1,4 +1,4 @@
-import { esc, icon, dayKey, fmtDay, fmtTime, fmtDate, MONTHS, RARITIES, toast, $, localStamp } from '../util.js';
+import { esc, icon, dayKey, fmtDay, fmtTime, fmtDate, MONTHS, RARITIES, toast, $, localStamp, trackOverlay } from '../util.js';
 import { state, save, remove, newId, speciesStat, stats } from '../store.js';
 import { hydrateImages } from '../media.js';
 import { thumb } from './common.js';
@@ -114,7 +114,7 @@ function feederSheet(f) {
       <div class="row">${f ? `<button class="btn danger" id="fdel">${icon.trash} Delete</button>` : ''}<span class="grow"></span><button class="btn primary" id="fsave">Save</button></div>
     </div></div>`;
   document.body.appendChild(wrap);
-  const close = () => wrap.remove();
+  const close = trackOverlay(() => wrap.remove());
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
   $('#fsave', wrap).addEventListener('click', async () => {
     const name = $('#fn', wrap).value.trim();
@@ -142,15 +142,16 @@ function refillSheet() {
       <button class="btn primary block" id="rsave">Save refill</button>
     </div></div>`;
   document.body.appendChild(wrap);
+  const closeR = trackOverlay(() => wrap.remove());
   const prev = () => { const l = lastFoodFor($('#rf', wrap).value); if (l && !$('#rfood', wrap).value) $('#rfood', wrap).value = l.food; };
   prev();
   $('#rf', wrap).addEventListener('change', () => { $('#rfood', wrap).value = ''; prev(); });
-  wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) wrap.remove(); });
+  wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) closeR(); });
   $('#rsave', wrap).addEventListener('click', async () => {
     const food = $('#rfood', wrap).value.trim();
     if (!food) return toast('What food went in?');
     await save('FeederLog', { id: newId(), date: $('#rd', wrap).value, feederId: $('#rf', wrap).value, food, notes: $('#rn', wrap).value.trim(), createdAt: new Date().toISOString() });
-    toast('Refill logged'); wrap.remove();
+    toast('Refill logged'); closeR();
   });
 }
 

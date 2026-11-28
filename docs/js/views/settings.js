@@ -1,6 +1,5 @@
 import { esc, icon, toast, $ } from '../util.js';
 import { state, config, setConfig, sync, api, setSetting, ownerName, home, DEFAULT_HOME, resetLocal, pendingOps, loadTaxonomy } from '../store.js';
-import { applyTheme } from '../theme.js';
 
 export function render() {
   const h = home();
@@ -12,11 +11,6 @@ export function render() {
       <div class="row"><input class="input grow" id="homeLabel" value="${esc(h.label || '')}"><button class="btn" id="useLoc">${icon.nearby} Use here</button></div>
       <div class="tiny muted" style="margin-top:4px" id="homeCoords">${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}</div></label>
     <button class="btn primary" id="saveProfile">Save profile</button>
-  </div>
-
-  <div class="card stack">
-    <h2>Appearance</h2>
-    <div class="seg" id="themeSeg">${['auto', 'light', 'dark'].map(t => `<button data-theme-set="${t}" class="${config.theme === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
   </div>
 
   <div class="card stack">
@@ -42,7 +36,7 @@ export function render() {
     Reference images: <a href="https://www.wikipedia.org" target="_blank" rel="noopener">Wikipedia / Wikimedia Commons</a>.
     Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.
     Sound ID: <a href="https://birdnet.cornell.edu" target="_blank" rel="noopener">BirdNET</a> model (CC BY-SA 4.0) via TensorFlow.js.
-    <div style="margin-top:8px">Built for ${esc(ownerName())} by Mat. v1.2.0</div>
+    <div style="margin-top:8px">Built for ${esc(ownerName())} by Mat. v1.3.0</div>
   </div>`;
 }
 
@@ -68,11 +62,6 @@ export function mount(root) {
     await setSetting('home', { lat: coords?.lat ?? h.lat, lng: coords?.lng ?? h.lng, label: $('#homeLabel', root).value.trim() || DEFAULT_HOME.label });
     toast('Profile saved');
   });
-  root.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
-    setConfig('theme', b.dataset.themeSet);
-    applyTheme();
-    root.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('on', x === b));
-  }));
   $('#saveConn', root).addEventListener('click', async () => {
     setConfig('api', $('#apiUrl', root).value.trim());
     setConfig('pass', $('#pass', root).value.trim());
