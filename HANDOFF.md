@@ -3,10 +3,11 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.0.0, 2026-11-28)
-- App, backend, data pipeline, tests all done. Backend tests 12/12; e2e passes with zero console errors.
-- **Not yet done by Mat:** create the Apps Script deployment and send Chris the setup link (README steps 2–3).
-- eBird and xeno-canto keys were tested only through mocks. The sandbox can't reach either API. First real check is **Birddex → 3. Test connections** in the Sheet.
+## Status (v1.0.2, 2026-11-28)
+- Live at artificialfear.github.io/birddex (Pages: main /docs).
+- Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
+- Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
+- Next: Mat sends Chris the setup link (README step 3).
 
 ## Architecture
 - Vanilla ES modules, no build step. `docs/js/app.js` is the router; views in `docs/js/views/`.
@@ -18,7 +19,8 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - Calls: the backend queries xeno-canto v3 (`sp:"Genus species"`, US / quality A first) and caches results in the CallsCache tab for 30 days.
 - Nearby: eBird `/data/obs/geo/recent` + `/notable`, cached 30 minutes in CacheService.
 - Weather: Open-Meteo forecast (past 7 days) or archive API, at the home location's coordinates.
-- Service worker is network-first. Bump `CACHE` in `docs/sw.js` and the `?v=` in index.html on every release.
+- Service worker is network-first and revalidates every same-origin request (`cache: 'no-cache'`), because GitHub Pages' 10-minute HTTP cache otherwise served stale ES modules. A new SW triggers one automatic reload. Bump `CACHE` in `docs/sw.js`, the `?v=` in index.html and the version in settings.js on every release.
+- Wikipedia thumbnails (thumb.wikimedia.org) must be used exactly as returned. Rewriting the size in the URL makes them fail (v1.0.1 fix).
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

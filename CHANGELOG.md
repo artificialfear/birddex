@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2 — 2026-11-28
+- Updates now reach phones right away instead of after a cache delay.
+
 ## 1.0.1 — 2026-11-28
 - Fixed reference bird photos not loading (Wikipedia changed its image host).
 

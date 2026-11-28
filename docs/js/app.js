@@ -95,4 +95,10 @@ onChange(() => {
 init().then(() => render());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && config.api) sync(); });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+  // When a new version takes over, reload once so every module is the new one.
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+}
