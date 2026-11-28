@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1 — 2026-11-28
+- **No more blank screen after an update.** For a few minutes after an update, GitHub can serve a mix of old and new files, which could stop the app from starting. If it hasn't started after 10 seconds, it now clears its cache and reloads once, and after that shows a Reload button.
+
 ## 1.8.0 — 2026-11-28
 - **Heard only.** Log a bird you heard but didn't see: use the new **Seen it / Heard only** switch when logging, or tap **🔊 Heard** next to a Sound ID match to log it in one tap. Heard birds count toward the Dex with a 🔊 marker and half the XP. Seeing one later completes it and earns the rest. There's a new **🔊 Heard only** filter in the Dex.
 - **Report a problem** (Settings, and on Sound ID's microphone help): sends Mat a short technical report with the app version, browser, microphone and storage status, uploads still waiting, and recent photo, Sound ID and bird-finder events. It never includes photos or the passcode. **Copy report** works even without a connection.

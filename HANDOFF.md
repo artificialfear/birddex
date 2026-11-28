@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.8.0, 2026-11-28)
+## Status (v1.8.1, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment (Execute as Me, Anyone; now version 4 "Birddex v1.8.0 (heard + reports)", same URL). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -71,6 +71,9 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - **Cropper:** the view transform (translate + scale, with `--z` counter-scaling the handles) opens focused on the box. Pinch and pan run on the stage via a pointer map; there's also wheel zoom on desktop. setPointerCapture is wrapped in try.
 - **Lightbox 🔍 Zoom in:** for a non-crop photo with no `-crop` sibling, runs autoZoom on cleanPhotoUrl(p) and uploads `<id>-crop`.
 - Tests: tests/heard_report.py (feeds the chickadee clip in as a fake microphone WAV, then one-tap heard, log-sheet heard, the Dex/bird page, a later sighting, report send and an old-backend fallback); tests/zoom.py now also covers pinch, Whole photo and Zoom in on an older photo; backend tests for heard and report.
+
+## v1.8.1 boot safety net
+- Seen live right after the v1.8.0 push: Mat's Chrome loaded an old util.js with a new app.js (GitHub Pages' CDN caches for up to 10 min) and the page stayed blank. index.html now has an inline watchdog: if `window.__bdBooted` (set in app.js after imports) isn't set within 10 s, it deletes `birddex-v*` caches and reloads once (sessionStorage `bd.bootRetry`), then shows a Reload button. The model caches are left alone. tests/boot_safety.py simulates it.
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

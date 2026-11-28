@@ -9,10 +9,24 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=1.8.0">
+  <link rel="stylesheet" href="css/app.css?v=1.8.1">
 </head>
 <body>
   <noscript>Birddex needs JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=1.8.0"></script>
+  <script>
+    // Safety net: right after an update, GitHub's cache can briefly serve a mix of old and new files and the app
+    // can't start. If it hasn't started in 10 s, clear the app cache and reload once; after that, offer a button.
+    setTimeout(async function () {
+      if (window.__bdBooted) return;
+      if (!sessionStorage.getItem('bd.bootRetry')) {
+        sessionStorage.setItem('bd.bootRetry', '1');
+        try { for (const k of await caches.keys()) if (k.indexOf('birddex-v') === 0) await caches.delete(k); } catch (e) {}
+        location.reload();
+        return;
+      }
+      document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;display:grid;place-items:center;background:#0b0b0b;color:#eee;font:16px system-ui;text-align:center;padding:24px"><div><div style="font-size:40px">🐦</div><p>Birddex is finishing an update.</p><button onclick="location.reload()" style="background:#ff7a1a;color:#000;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:16px">Reload</button></div></div>');
+    }, 10000);
+  </script>
+  <script type="module" src="js/app.js?v=1.8.1"></script>
 </body>
 </html>

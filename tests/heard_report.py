@@ -7,6 +7,8 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.join(os.path.dirname(__file__), '..', 'docs')
 SHOTS = os.path.join(os.path.dirname(__file__), 'shots')
 PORT = 8773
+import re
+VERSION = re.search(r"VERSION = '([\d.]+)'", open(os.path.join(ROOT, 'js', 'util.js')).read()).group(1)
 pcm = json.load(open(os.path.join(os.path.dirname(__file__), 'fixtures', 'chickadee-3s.json')))
 WAV = '/tmp/bd-chickadee.wav'
 with wave.open(WAV, 'wb') as w:
@@ -104,7 +106,7 @@ with sync_playwright() as pw:
     check(len(reports) == 1, 'Report sent to the Sheet')
     if reports:
         r = reports[0]; d = json.loads(r['details'])
-        check(r['note'] == 'Test: photo was blank' and r['version'] == '1.8.0', 'Report has the note and version')
+        check(r['note'] == 'Test: photo was blank' and r['version'] == VERSION, 'Report has the note and version')
         check(d['microphone'] in ('granted', 'prompt', 'denied', 'unknown') and 'mic=' in r['summary'], f"Report has mic state ({d['microphone']}) and summary")
         check(any(l['kind'] == 'soundid' for l in d['log']), 'Report log includes Sound ID events')
         check('robin' not in r['details'] and 'mock.backend' not in r['details'], 'Report never includes the passcode or backend URL')

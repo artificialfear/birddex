@@ -14,6 +14,9 @@ import * as listen from './views/listen.js';
 import './botd.js';
 import './diag.js';
 
+window.__bdBooted = true; // the module graph loaded; see the safety net in index.html
+sessionStorage.removeItem('bd.bootRetry');
+
 const routes = [
   [/^#\/dex$/, dex, 'dex'],
   [/^#\/bird\/(?<id>\d+)$/, bird, 'dex'],
