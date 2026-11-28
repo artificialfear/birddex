@@ -223,7 +223,25 @@ with sync_playwright() as pw:
     page.click('[data-act="card"]'); page.wait_for_selector('.card-stage.shown'); page.wait_for_timeout(1200)
     shot(page, '07c-card-view')
     page.click('.card-actions [data-a="close"]')
-    page.goto(f'http://127.0.0.1:{PORT}/#/journal'); page.wait_for_selector('.list')
+    page.goto(f'http://127.0.0.1:{PORT}/#/journal'); page.wait_for_selector('#photoGrid .photo-card')
+    page.wait_for_function("[...document.querySelectorAll('#photoGrid img')].every(i => i.complete && i.naturalWidth > 0)", timeout=10000)
+    shot(page, '08a-journal-photos')
+    shot(page, '08b-journal-photos-full', full=True)
+    ph = {p_['species'] for p_ in DB['Photos']}
+    backyard = {s_['name'] for s_ in species if s_['scope'] == 'Backyard'}
+    page.click('[data-pscope="Backyard"]'); page.wait_for_selector('#photoGrid .photo-card')
+    assert page.locator('#photoGrid .photo-card').count() == len(ph & backyard), (page.locator('#photoGrid .photo-card').count(), len(ph & backyard))
+    assert page.locator('#photoGrid .photo-card img[src*="sz=w500"]').count() >= 1  # his own Drive photos, not Wikipedia
+    first = page.locator('#photoGrid .photo-card .nm').first.inner_text()
+    top = max(p_['takenAt'] for p_ in DB['Photos'])
+    assert first.split('\n')[0] in {p_['species'] for p_ in DB['Photos'] if p_['takenAt'] == top}, (first, top)  # newest photo first
+    page.fill('#photoSearch', 'cardinal'); page.wait_for_timeout(200)
+    assert page.locator('#photoGrid .photo-card').count() == 1
+    page.fill('#photoSearch', '')
+    page.select_option('#psort', 'az'); page.wait_for_timeout(200)
+    names_ = page.locator('#photoGrid .photo-card .nm').all_inner_texts()
+    assert [n.split('\n')[0] for n in names_] == sorted(n.split('\n')[0] for n in names_), names_
+    page.click('[data-tab="log"]'); page.wait_for_selector('.list')
     shot(page, '08-journal')
     page.click('[data-tab="feeders"]'); page.wait_for_timeout(300)
     shot(page, '09-feeders', full=True)

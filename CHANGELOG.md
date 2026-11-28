@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 — 2026-11-28
+- **Journal → Photos** (new first tab): every bird Chris has photographed, shown with his own pictures in a Dex-style grid. It has the Backyard/Local/County switch, an X-of-Y photographed progress bar, ♂♀ photo pairs, photos by rarity, total photos, newest photo, and most-photographed bird. It can be searched and sorted (newest, Dex #, rarity, most photos, A–Z). Tap a bird to open its page and photos.
+- **Brave help:** if Brave blocks the microphone, Sound ID now shows Brave's own steps instead of Chrome's.
+
 ## 1.5.0 — 2026-11-28
 - **Bird of the Day shows a picture.** It was never loading its image; now it loads first, before the Dex grid.
 - **Any photo format.** Photos are converted the moment they're picked, so iPhone/Android HEIC photos and Canon RAW files (.CR3/.CR2, using the camera's built-in preview) now work. Each photo shows "Reading…" then its preview.

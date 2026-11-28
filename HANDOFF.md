@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.5.0, 2026-11-28)
+## Status (v1.6.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -49,6 +49,10 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - store.js flush: failed uploadPhoto ops get `tries` and stay in the outbox (up to 6), then drop with a toast. Successful uploads copy localData to kv `pd:<id>` first.
 - `photoTag(p)` renders his photos with `data-pid`; a global capture-phase img error handler falls back Drive thumbnail → lh3 → kv `pd:` copy → backend `photoData`. hydratePhotos() swaps in the local copy when present.
 - tests/photos.py covers HEIC (pillow-heif), a fake CR3, an unreadable file, Bird of the Day image, both fallbacks, and the local copy. Needs `pip install pillow-heif`.
+
+## v1.6.0
+- Journal gets a default **Photos** tab (Mat chose "new first tab" and all four stat groups). journal.js `photosView()`/`photoGrid()`, its own state `pui` (the scope is shared with the Dex via localStorage `bd.scope`). Cards use `photoTag(cover)`; the ♂/♀ marks show *photo* coverage, not sightings. e2e checks the count against Backyard photos, newest-first sort, search and A–Z sort.
+- listen.js HELP.blocked detects Brave via `navigator.brave` and gives Brave's steps.
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

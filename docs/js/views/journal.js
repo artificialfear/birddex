@@ -1,18 +1,105 @@
 import { esc, icon, dayKey, fmtDay, fmtTime, fmtDate, MONTHS, RARITIES, toast, $, localStamp, trackOverlay } from '../util.js';
-import { state, save, remove, newId, speciesStat, stats } from '../store.js';
-import { hydrateImages } from '../media.js';
-import { thumb } from './common.js';
+import { state, save, remove, newId, speciesStat, stats, scopeList } from '../store.js';
+import { hydrateImages, photoTag } from '../media.js';
+import { thumb, pad3 } from './common.js';
 import { openSightingEditor, openLog } from './log.js';
 
-let tab = 'log';
+let tab = 'photos';
+const pui = { scope: localStorage.getItem('bd.scope') || 'Backyard', rarity: '', sort: 'new', q: '' };
+const PSORTS = [['new', 'Newest'], ['num', 'Dex #'], ['rarity', 'Rarity'], ['most', 'Most photos'], ['az', 'A–Z']];
 let showDays = 14;
 const FOODS = ['Black oil sunflower', 'Sunflower hearts', 'Safflower', 'Nyjer (thistle)', 'Mixed seed', 'Suet', 'Peanuts', 'Mealworms', 'Nectar', 'Fruit / jelly', 'Millet', 'Corn'];
 const FEEDER_TYPES = ['Tube', 'Hopper', 'Platform / tray', 'Suet cage', 'Nyjer sock', 'Hummingbird', 'Window', 'Ground', 'Water / bird bath', 'Other'];
 
 export function render() {
   return `
-  <div class="seg" id="jtabs">${[['log', 'Sightings'], ['feeders', 'Feeders'], ['stats', 'Stats']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-  <div id="jbody" style="margin-top:12px">${tab === 'log' ? logView() : tab === 'feeders' ? feedersView() : statsView()}</div>`;
+  <div class="seg" id="jtabs">${[['photos', 'Photos'], ['log', 'Sightings'], ['feeders', 'Feeders'], ['stats', 'Stats']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div id="jbody" style="margin-top:12px">${tab === 'photos' ? photosView() : tab === 'log' ? logView() : tab === 'feeders' ? feedersView() : statsView()}</div>`;
+}
+
+/* ---------------- Photos: his photographed birds, Dex-style ---------------- */
+const newest = g => g.photos[0]?.takenAt || g.photos[0]?.createdAt || '';
+
+function photosView() {
+  const st = stats();
+  const all = [...st].filter(([, g]) => g.photographed);
+  if (!all.length) return `<div class="empty">${icon.camera}<div>No photos yet. Birds you photograph show up here with your own pictures.</div><button class="btn primary" style="margin-top:12px" data-act="logphoto">${icon.camera} Log a photo</button></div>`;
+  const list = scopeList(pui.scope);
+  const inScope = list.filter(sp => speciesStat(sp.name).photographed);
+  const pct = list.length ? (inScope.length / list.length) * 100 : 0;
+  const dimo = list.filter(sp => sp.dimorphic);
+  const pairs = dimo.filter(sp => { const g = speciesStat(sp.name); return g.malePhoto && g.femalePhoto; }).length;
+  const needPhoto = list.filter(sp => { const g = speciesStat(sp.name); return g.seen && !g.photographed; }).length;
+  const totalPhotos = state.Photos.length;
+  const latest = all.map(([n, g]) => [n, newest(g)]).sort((a, b) => b[1].localeCompare(a[1]))[0];
+  const most = [...all].sort((a, b) => b[1].photos.length - a[1].photos.length)[0];
+  const counts = ['Backyard', 'Local', 'County'].map(sc => [sc, scopeList(sc).filter(sp => speciesStat(sp.name).photographed).length, scopeList(sc).length]);
+  return `
+  <div class="seg" id="pscope">${counts.map(([sc, got, n]) => `<button data-pscope="${sc}" class="${pui.scope === sc ? 'on' : ''}">${sc} <span class="muted small">${got}/${n}</span></button>`).join('')}</div>
+  <div class="card progress-card" style="margin-top:12px">
+    <div><div class="muted small" style="font-weight:600">${pui.scope} photo collection</div>
+      <div class="big">${inScope.length}<small> / ${list.length} photographed</small></div></div>
+    <span class="pill">${pct.toFixed(1)}%</span>
+    <div style="grid-column:1/-1;margin-top:10px">
+      <div class="bar stacked"><i class="photo" style="width:${pct}%"></i></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--accent)"></span><b>${pairs}</b> / ${dimo.length} ♂♀ photo pairs</span>
+        ${needPhoto ? `<span><span class="sw" style="background:var(--surface-2)"></span><b>${needPhoto}</b> seen, still need a photo</span>` : ''}
+      </div>
+    </div>
+  </div>
+  <div class="stat-tiles two">
+    <div class="t"><b>${totalPhotos}</b><span>Photos</span></div>
+    <div class="t"><b>${all.length}</b><span>Species photographed</span></div>
+    <div class="t"><b>${latest ? fmtDate(latest[1]) : '–'}</b><span>Newest${latest ? ' · ' + esc(latest[0]) : ''}</span></div>
+    <div class="t"><b>${most[1].photos.length}</b><span>Most photos · ${esc(most[0])}</span></div>
+  </div>
+  <div class="search"><span>${icon.search}</span><input class="input" id="photoSearch" type="search" placeholder="Search photographed birds" value="${esc(pui.q)}" autocomplete="off"></div>
+  <div class="chips" style="margin-top:10px">
+    ${RARITIES.map(r => {
+      const tot = list.filter(sp => sp.rarity === r).length;
+      const got = inScope.filter(sp => sp.rarity === r).length;
+      return tot ? `<button class="chip r-${r} ${pui.rarity === r ? 'on' : ''}" data-prarity="${r}"><span class="gem"></span>${r} <span class="muted">${got}/${tot}</span></button>` : '';
+    }).join('')}
+    <span style="flex:1"></span>
+    <select class="chip" id="psort" aria-label="Sort">${PSORTS.map(([k, l]) => `<option value="${k}" ${pui.sort === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>
+  </div>
+  <div id="photoGrid" class="dex-grid" style="margin-top:6px">${photoGrid(inScope)}</div>`;
+}
+
+function photoGrid(inScope) {
+  let list = inScope;
+  const q = pui.q.trim().toLowerCase().replace(/^#/, '');
+  if (q) list = list.filter(sp => sp.name.toLowerCase().includes(q) || String(sp.n) === q.replace(/^0+/, ''));
+  if (pui.rarity) list = list.filter(sp => sp.rarity === pui.rarity);
+  const g = sp => speciesStat(sp.name), ri = sp => RARITIES.indexOf(sp.rarity);
+  const sorts = {
+    new: (a, b) => newest(g(b)).localeCompare(newest(g(a))),
+    num: (a, b) => a.n - b.n,
+    rarity: (a, b) => ri(b) - ri(a) || a.n - b.n,
+    most: (a, b) => g(b).photos.length - g(a).photos.length || a.n - b.n,
+    az: (a, b) => a.name.localeCompare(b.name)
+  };
+  list = [...list].sort(sorts[pui.sort] || sorts.new);
+  if (!list.length) return `<div class="empty" style="grid-column:1/-1">${icon.camera}<div>${inScope.length ? 'No photographed birds match.' : `No ${pui.scope} birds photographed yet.`}</div></div>`;
+  return list.map(sp => {
+    const s = g(sp);
+    return `<a class="dex-card photo-card r-${sp.rarity} seen ${sp.rarity === 'Legendary' ? 'legendary' : ''}" href="#/bird/${sp.n}">
+      <div class="img">${photoTag(s.cover, 500, `alt="${esc(sp.name)}"`)}
+        <span class="num">#${pad3(sp.n)}</span>
+        <span class="status"><i class="cam count" title="${s.photos.length} photo${s.photos.length > 1 ? 's' : ''}">${icon.camera}<em>${s.photos.length}</em></i></span>
+        ${sp.dimorphic ? `<span class="sexes"><b class="${s.malePhoto ? 'on' : ''}" title="Male photo">♂</b><b class="${s.femalePhoto ? 'on' : ''}" title="Female photo">♀</b></span>` : ''}
+      </div>
+      <div class="nm"><span class="gem"></span><span>${esc(sp.name)}<small class="pdate">${fmtDate(newest(s), { year: true })}</small></span></div>
+    </a>`;
+  }).join('');
+}
+
+function drawPhotoGrid(root) {
+  const box = $('#photoGrid', root);
+  if (!box) return;
+  box.innerHTML = photoGrid(scopeList(pui.scope).filter(sp => speciesStat(sp.name).photographed));
+  hydrateImages(box);
 }
 
 function logView() {
@@ -157,16 +244,21 @@ function refillSheet() {
 
 export function mount(root, rerender) {
   hydrateImages(root);
+  $('#photoSearch', root)?.addEventListener('input', e => { pui.q = e.target.value; drawPhotoGrid(root); });
+  $('#psort', root)?.addEventListener('change', e => { pui.sort = e.target.value; drawPhotoGrid(root); });
   root.addEventListener('click', async e => {
-    const t = e.target.closest('[data-tab],[data-act],[data-sighting],[data-editfeeder],[data-refill]');
+    const t = e.target.closest('[data-tab],[data-act],[data-sighting],[data-editfeeder],[data-refill],[data-pscope],[data-prarity]');
     if (!t) return;
     if (t.dataset.tab) { tab = t.dataset.tab; return rerender(); }
+    if (t.dataset.pscope) { pui.scope = t.dataset.pscope; localStorage.setItem('bd.scope', pui.scope); pui.rarity = ''; return rerender(); }
+    if (t.dataset.prarity) { pui.rarity = pui.rarity === t.dataset.prarity ? '' : t.dataset.prarity; root.querySelectorAll('[data-prarity]').forEach(x => x.classList.toggle('on', x.dataset.prarity === pui.rarity)); return drawPhotoGrid(root); }
     if (t.dataset.sighting) return openSightingEditor(t.dataset.sighting);
     if (t.dataset.editfeeder) return feederSheet(state.Feeders.find(f => f.id === t.dataset.editfeeder));
     if (t.dataset.refill) { if (confirm('Delete this refill entry?')) await remove('FeederLog', t.dataset.refill); return; }
     const a = t.dataset.act;
     if (a === 'more') { showDays += 14; rerender(); }
     if (a === 'log') openLog();
+    if (a === 'logphoto') openLog({ photoFirst: true });
     if (a === 'addFeeder') feederSheet(null);
     if (a === 'refill') refillSheet();
   });
