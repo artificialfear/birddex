@@ -5,7 +5,7 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
 ## Status (v1.8.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
-- Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
+- Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment (Execute as Me, Anyone; now version 4 "Birddex v1.8.0 (heard + reports)", same URL). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
 - Next: Mat sends Chris the setup link (README step 3).
 
