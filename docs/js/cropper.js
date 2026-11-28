@@ -50,8 +50,9 @@ export async function openCropper(species, photo, press) {
   const wrap = document.createElement('div');
   wrap.className = 'cropper';
   wrap.innerHTML = `<div class="crop-stage"><div class="crop-msg">Finding the bird…</div></div>
-    <div class="lb-bar"><div class="grow small" id="cropHint" style="opacity:.8">Drag the box or its corners to adjust.</div>
+    <div class="lb-bar"><div class="grow small" id="cropHint" style="opacity:.8">Drag the box or its corners to adjust. Pinch to zoom.</div>
       <button class="btn" data-a="cancel">Cancel</button>
+      <button class="btn" data-a="fit" title="Show the whole photo">Whole photo</button>
       <button class="btn" data-a="share" hidden>Share</button>
       <button class="btn primary" data-a="save" disabled>${icon.download || ''} Save to phone</button></div>`;
   document.body.appendChild(wrap);
@@ -69,24 +70,77 @@ export async function openCropper(species, photo, press) {
 
   const stage = wrap.querySelector('.crop-stage');
   stage.innerHTML = `<div class="crop-frame"><img alt="${esc(species)}" draggable="false"><div class="crop-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>`;
-  const frame = stage.querySelector('.crop-frame'), view = frame.querySelector('img'), cb = frame.querySelector('.crop-box');
-  view.src = img.src;
+  const frame = stage.querySelector('.crop-frame'), pic = frame.querySelector('img'), cb = frame.querySelector('.crop-box');
+  pic.src = img.src;
   if (!found) wrap.querySelector('#cropHint').textContent = 'Couldn’t spot a bird there, so drag the box over it.';
+  // View: the photo is fitted to the screen (base scale), then zoomed/panned with view.z / view.tx / view.ty.
+  const view = { base: 1, z: 1, tx: 0, ty: 0 };
+  const apply = () => {
+    const sw = stage.clientWidth, sh = stage.clientHeight, fw = w * view.base * view.z, fh = h * view.base * view.z;
+    // keep the photo from being dragged off screen
+    view.tx = fw <= sw ? (sw - fw) / 2 : Math.min(0, Math.max(sw - fw, view.tx));
+    view.ty = fh <= sh ? (sh - fh) / 2 : Math.min(0, Math.max(sh - fh, view.ty));
+    frame.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.z})`;
+    frame.style.setProperty('--z', view.z);
+  };
+  const zoomAt = (z, cx, cy) => { // cx, cy: stage coordinates that stay put
+    z = Math.min(10, Math.max(1, z));
+    view.tx = cx - (cx - view.tx) * (z / view.z); view.ty = cy - (cy - view.ty) * (z / view.z); view.z = z; apply();
+  };
+  const focusBox = () => { // zoom so the box fills about half the screen, centred on it
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    view.z = Math.min(6, Math.max(1, 0.5 * Math.min(sw / (box.w * view.base), sh / (box.h * view.base))));
+    view.tx = sw / 2 - (box.x + box.w / 2) * view.base * view.z; view.ty = sh / 2 - (box.y + box.h / 2) * view.base * view.z; apply();
+  };
   fit = () => {
-    const sw = stage.clientWidth - 28, sh = stage.clientHeight - 28, s = Math.min(sw / w, sh / h);
-    frame.style.width = w * s + 'px'; frame.style.height = h * s + 'px';
+    view.base = Math.min(stage.clientWidth / w, stage.clientHeight / h);
+    frame.style.width = w * view.base + 'px'; frame.style.height = h * view.base + 'px';
+    apply();
   };
   const draw = () => {
     Object.assign(cb.style, { left: (box.x / w) * 100 + '%', top: (box.y / h) * 100 + '%', width: (box.w / w) * 100 + '%', height: (box.h / h) * 100 + '%' });
   };
-  fit(); draw();
+  fit(); draw(); focusBox();
   window.addEventListener('resize', fit);
+  wrap.addEventListener('click', e => { if (e.target.closest('[data-a="fit"]')) { view.z = 1; apply(); } if (e.target.closest('[data-a="focus"]')) focusBox(); });
+
+  // Pinch to zoom and one-finger pan, anywhere outside the box
+  const pts = new Map();
+  let gesture = null;
+  const rel = e => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('.crop-box')) return;
+    try { stage.setPointerCapture(e.pointerId); } catch { /* synthetic or already-released pointer */ }
+    pts.set(e.pointerId, rel(e));
+    const p = [...pts.values()];
+    gesture = p.length >= 2
+      ? { kind: 'pinch', d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z: view.z }
+      : { kind: 'pan', x: p[0].x, y: p[0].y, tx: view.tx, ty: view.ty };
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !gesture) return;
+    pts.set(e.pointerId, rel(e));
+    const p = [...pts.values()];
+    if (gesture.kind === 'pinch' && p.length >= 2) {
+      const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      zoomAt(gesture.z * d / gesture.d, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2);
+    } else if (gesture.kind === 'pan') {
+      view.tx = gesture.tx + p[0].x - gesture.x; view.ty = gesture.ty + p[0].y - gesture.y; apply();
+    }
+  });
+  const lift = e => {
+    pts.delete(e.pointerId);
+    const p = [...pts.values()];
+    gesture = p.length === 1 ? { kind: 'pan', x: p[0].x, y: p[0].y, tx: view.tx, ty: view.ty } : null;
+  };
+  ['pointerup', 'pointercancel'].forEach(t => stage.addEventListener(t, lift));
+  stage.addEventListener('wheel', e => { e.preventDefault(); const p = rel(e); zoomAt(view.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), p.x, p.y); }, { passive: false });
 
   // drag to move, corner handles to resize
   let drag = null;
   cb.addEventListener('pointerdown', e => {
-    e.preventDefault(); cb.setPointerCapture(e.pointerId);
-    drag = { h: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, b: { ...box }, s: w / frame.clientWidth };
+    e.preventDefault(); try { cb.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    drag = { h: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, b: { ...box }, s: w / frame.getBoundingClientRect().width };
   });
   cb.addEventListener('pointermove', e => {
     if (!drag) return;

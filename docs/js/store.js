@@ -1,5 +1,6 @@
 // Data layer: species list, synced state, IndexedDB cache, offline outbox, Apps Script API.
 import { uid, weekIndex, dayKey, RARITY_XP, toast } from './util.js';
+import { note } from './diag.js';
 let botdFn = null;
 export const registerBotd = fn => { botdFn = fn; };
 
@@ -177,9 +178,10 @@ export async function flush(inner = false) {
         if (op.action === 'uploadPhoto' && op.tries < 6) {
           await outbox.put(op);
           state.syncError = `A photo didn’t upload yet (${e.message}). It will retry.`;
+          note('sync', `Photo upload try ${op.tries} failed (${op.payload.species}): ${e.message}`);
           continue;
         }
-        console.warn('Dropping failed change', op, e);   // a bad request will never succeed; don't block the queue
+        console.warn('Dropping failed change', op.action, op.payload?.species || op.payload?.table || '', e.message);   // a bad request will never succeed; don't block the queue
         if (op.action === 'uploadPhoto') {
           toast(`A ${op.payload.species} photo couldn’t upload after several tries: ${e.message}`, 6000);
           state.Photos = state.Photos.filter(x => x.id !== op.payload.id);
@@ -280,7 +282,11 @@ export function stats() {
     g.photos.sort((a, b) => (b.takenAt || b.createdAt || '').localeCompare(a.takenAt || a.createdAt || '') || isCrop(b) - isCrop(a));
     g.shots = g.photos.filter(p => !isCrop(p) || !g.photos.some(q => q.id === fullIdOf(p))).length; // a crop + its full frame = one shot
     g.cover = g.photos.find(p => p.id === favs[name]) || g.photos[0] || null;
-    g.seen = g.sightings.length > 0 || g.photos.length > 0;
+    // seen = in the collection (seen or heard, like an eBird life list); sawIt = actually seen; heardOnly = only heard so far
+    g.sawIt = g.sightings.some(s => !s.heard) || g.photos.length > 0;
+    g.heard = g.sightings.some(s => s.heard);
+    g.seen = g.sawIt || g.heard;
+    g.heardOnly = g.seen && !g.sawIt;
     g.photographed = g.photos.length > 0;
     const sp = state.byName.get(name);
     g.dimorphic = !!sp?.dimorphic;
@@ -290,13 +296,13 @@ export function stats() {
     g.femalePhoto = g.photos.find(p => has(p.sex, 'F')) || null;
     g.male = !!(g.maleSighting || g.malePhoto);
     g.female = !!(g.femaleSighting || g.femalePhoto);
-    g.complete = g.seen && (!g.dimorphic || (g.male && g.female));
+    g.complete = g.sawIt && (!g.dimorphic || (g.male && g.female)); // a heard-only bird needs a sighting to be complete
   }
   memoVersion = version;
   memo = by;
   return by;
 }
-export const speciesStat = name => stats().get(name) || { sightings: [], photos: [], seen: false, photographed: false, cover: null, dimorphic: !!state.byName.get(name)?.dimorphic, male: false, female: false, complete: false };
+export const speciesStat = name => stats().get(name) || { sightings: [], photos: [], seen: false, sawIt: false, heard: false, heardOnly: false, shots: 0, photographed: false, cover: null, dimorphic: !!state.byName.get(name)?.dimorphic, male: false, female: false, complete: false };
 
 export function scopeList(scope) {
   if (scope === 'Backyard') return state.species.filter(s => s.scope === 'Backyard');
@@ -324,7 +330,7 @@ export function xpSummary() {
   for (const [name, g] of st) {
     const sp = state.byName.get(name);
     if (!sp) continue;
-    if (g.seen) xp += RARITY_XP[sp.rarity];
+    if (g.seen) xp += g.sawIt ? RARITY_XP[sp.rarity] : Math.round(RARITY_XP[sp.rarity] / 2); // heard-only earns half until seen
     if (g.photographed) xp += Math.round(RARITY_XP[sp.rarity] / 2);
     xp += g.sightings.length; // 1 per sighting
     for (const s of g.sightings) if (isOutOfSeason(sp, new Date(s.ts))) xp += 20;

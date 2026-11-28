@@ -1,6 +1,7 @@
 // Images (Wikipedia reference + Drive photos), bird calls, weather, EXIF, resizing.
 import { kv, state, api, home } from './store.js';
 import { icon } from './util.js';
+import { note } from './diag.js';
 
 /* ---------------- Photos stored in Drive ---------------- */
 export function photoUrl(p, size = 600) {
@@ -246,7 +247,7 @@ async function rawPreview(file) {
  * Turn any chosen photo into an upload-ready JPEG: JPEG/PNG/WebP directly, HEIC via a decoder,
  * camera RAW via its embedded JPEG. Returns { dataUrl, exif } or throws with a friendly message.
  */
-export async function readPhoto(file) {
+async function readPhotoInner(file) {
   const head = await file.slice(0, 64).text().catch(() => '');
   try {
     if (isRaw(file)) {
@@ -300,4 +301,15 @@ export async function hydratePhotos(root = document) {
     const cached = await kv.get('pd:' + img.dataset.pid);
     if (cached) img.src = cached;
   }
+}
+
+/** readPhoto with a note in the problem-report log (file type, size and outcome; never the photo itself). */
+export async function readPhoto(file) {
+  const t0 = performance.now();
+  const what = `${file.name} (${file.type || 'no type'}, ${(file.size / 1e6).toFixed(1)} MB)`;
+  try {
+    const r = await readPhotoInner(file);
+    note('photo', `Read ${what} in ${Math.round(performance.now() - t0)} ms`);
+    return r;
+  } catch (e) { note('photo', `FAILED to read ${what}: ${e.message}`); throw e; }
 }

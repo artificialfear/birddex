@@ -96,6 +96,21 @@ with sync_playwright() as pw:
     page.mouse.move(px, py); page.mouse.down(); page.wait_for_timeout(800); page.mouse.up()
     page.wait_for_selector('.cropper .crop-box', timeout=120000); page.wait_for_timeout(400)
     page.screenshot(path=os.path.join(SHOTS, 'z3-longpress-crop.png'))
+    z0 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.cropper .crop-frame')).getPropertyValue('--z'))")
+    check(z0 > 1.5, f'Crop screen opens zoomed in on the bird (x{z0:.1f})')
+    # pinch out with two fingers on the photo (outside the box)
+    st = page.locator('.cropper .crop-stage').bounding_box()
+    page.evaluate('''([x, y]) => { const s = document.querySelector('.cropper .crop-stage');
+      const ev = (t, id, px) => s.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: px, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: id === 1 }));
+      ev('pointerdown', 1, x - 30); ev('pointerdown', 2, x + 30);
+      for (let i = 1; i <= 5; i++) { ev('pointermove', 1, x - 30 - i * 15); ev('pointermove', 2, x + 30 + i * 15); }
+      ev('pointerup', 1, x - 105); ev('pointerup', 2, x + 105); }''', [st['x'] + 30 + 80, st['y'] + 40])
+    z1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.cropper .crop-frame')).getPropertyValue('--z'))")
+    check(z1 > z0 * 1.5, f'Pinch zooms in further (x{z0:.1f} -> x{z1:.1f})')
+    page.click('.cropper [data-a="fit"]')
+    z2 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.cropper .crop-frame')).getPropertyValue('--z'))")
+    check(z2 == 1, 'Whole photo button zooms back out')
+    page.screenshot(path=os.path.join(SHOTS, 'z3b-crop-whole.png'))
     hint = page.locator('#cropHint').inner_text()
     check('Couldn' not in hint, 'Long-press snapped to the bird')
     fr = page.locator('.cropper .crop-frame').bounding_box(); bx = page.locator('.cropper .crop-box').bounding_box()
@@ -111,7 +126,27 @@ with sync_playwright() as pw:
         page.click('.cropper [data-a="save"]')
     path = dl.value.path(); im = Image.open(path)
     check(dl.value.suggested_filename.startswith('Bald Eagle crop') and im.format == 'JPEG', f'Saved {dl.value.suggested_filename} {im.size}')
+    page.click('.cropper [data-a="cancel"]'); page.wait_for_timeout(300)
     page.keyboard.press('Escape')
+
+    # An older photo without a zoomed copy gets a "Zoom in" button
+    page.goto(f'http://127.0.0.1:{PORT}/#/dex'); page.wait_for_selector('.dex-card')
+    page.click('#fab'); page.wait_for_selector('#pickList .item')
+    page.fill('#pickQ', 'red-tailed'); page.click('[data-pick="Red-tailed Hawk"]')
+    page.set_input_files('#file', f'{tmp}/IMG_wide.jpg')
+    page.wait_for_selector('#thumbs .t-zoom', timeout=180000)
+    page.click('#thumbs .t-zoom')  # use the full photo only
+    page.click('#saveBtn'); page.wait_for_selector('.card-stage', timeout=15000); page.wait_for_timeout(800)
+    page.click('.card-actions [data-a="close"]'); page.wait_for_timeout(1500)
+    hawk = [k for k, u in uploads.items() if u['species'] == 'Red-tailed Hawk']
+    check(len(hawk) == 1 and not hawk[0].endswith('-crop'), f'Full photo only when Zoomed is switched off ({hawk})')
+    n = page.evaluate("fetch('data/species.json').then(r=>r.json()).then(a=>a.find(s=>s.name==='Red-tailed Hawk').n)")
+    page.goto(f'http://127.0.0.1:{PORT}/#/bird/{n}'); page.wait_for_selector('.photo-grid [data-photo]')
+    page.locator('.photo-grid [data-photo]').first.click(); page.wait_for_selector('.lightbox [data-a="autozoom"]')
+    page.click('.lightbox [data-a="autozoom"]')
+    page.wait_for_function("document.querySelector('.lightbox [data-a=\"full\"]')", timeout=180000)
+    check(hawk[0] + '-crop' in uploads, 'Zoom in made a zoomed copy of the older photo')
+    page.screenshot(path=os.path.join(SHOTS, 'z4-zoom-older.png'))
     browser.close()
 check(not errors, 'no page errors ' + '; '.join(errors))
 srv.shutdown()

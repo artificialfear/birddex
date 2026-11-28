@@ -34,7 +34,7 @@ onmessage = async ({ data }) => {
     if (data.tiles) {
       const results = [];
       for (const t of data.tiles) results.push(await detect(t));
-      postMessage({ message: 'results', id: data.id, results });
+      postMessage({ message: 'results', id: data.id, results, backend: tf.getBackend() });
     } else postMessage({ message: 'loaded', id: data.id });
   } catch (e) {
     postMessage({ message: 'error', id: data.id, error: String(e && e.message || e) });

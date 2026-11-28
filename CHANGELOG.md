@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-11-28
+- **Heard only.** Log a bird you heard but didn't see: use the new **Seen it / Heard only** switch when logging, or tap **🔊 Heard** next to a Sound ID match to log it in one tap. Heard birds count toward the Dex with a 🔊 marker and half the XP. Seeing one later completes it and earns the rest. There's a new **🔊 Heard only** filter in the Dex.
+- **Report a problem** (Settings, and on Sound ID's microphone help): sends Mat a short technical report with the app version, browser, microphone and storage status, uploads still waiting, and recent photo, Sound ID and bird-finder events. It never includes photos or the passcode. **Copy report** works even without a connection.
+- **Crop screen:** opens zoomed in on the bird. Pinch to zoom, drag to pan, and **Whole photo** zooms back out.
+- **🔍 Zoom in** in the photo viewer makes a zoomed-in copy of older photos.
+
 ## 1.7.0 — 2026-11-28
 - **Auto-zoom on the bird.** When a photo is added, a small bird-finder model (4 MB, downloaded once, runs on the phone) finds the bird and saves a sharp close-up cut from the full-resolution file. The close-up becomes the Dex and card photo, and the full photo is kept too (now saved at up to 2400px). Tap **Zoomed** on a thumbnail to use the full photo instead.
 - **Long-press to crop.** In the photo viewer, long-press a bird to get a tight box around it. Drag the box or its corners to adjust, then **Save to phone** (or **Share**). Zoomed photos have a **Full photo** button.

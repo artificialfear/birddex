@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.7.0, 2026-11-28)
+## Status (v1.8.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -62,6 +62,15 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - Save waits up to 8 s for the finder, then saves without the zoom.
 - `js/cropper.js`: `onLongPress` (550 ms, cancelled by moving more than 12 px), `boxForPress` (the bird containing or nearest the press, plus 12% padding; otherwise a box centred on the press), and an editor with move and corner handles that saves to Downloads or opens the share sheet. The source image comes from `cleanPhotoUrl` (card.js) so the canvas isn't tainted.
 - tests/zoom.py downloads darknet's eagle.jpg at test time (not committed), pastes it small into a 4000×2667 frame, and checks: zoomed thumbnail, 2400px full frame, 4:3 crop taken from the full resolution, one-shot counting, Full photo button, long-press box overlapping the bird, corner resize, and the downloaded JPEG.
+
+## v1.8.0 (Mat picked improvements 1, 3, 6)
+- **Backend (needs deploy):** Sightings gets a `heard` column (`'1'` = heard only); a new `report` action appends to a `Diagnostics` tab, created on first use, which is not returned by getData. **The frontend needs this backend.** An old backend silently drops `heard`, so deploy the backend before or with the frontend.
+- **Heard semantics (store.js stats):** `sawIt` = a non-heard sighting or any photo; `heard`; `seen` = sawIt || heard (in the collection, like an eBird life list); `heardOnly`; `complete` now needs `sawIt`. XP: heard-only gets half the rarity XP until seen. log.js `howSeg` (Seen it / Heard only) hides sex and photos in heard mode (`.heard-mode`). The sighting editor can switch it. listen.js has a one-tap `logHeard()` plus "Saw it" (opens the log sheet).
+- **Diagnostics:** `js/diag.js` keeps a 60-entry ring log in localStorage `bd.diag`. It records window errors, unhandled rejections and console.warn, plus `note()` calls from readPhoto, autoZoom (ms + tf backend), Sound ID load/fail and mic refusals, and photo upload retries. `snapshot()` collects browser, permissions, graphics, storage, whether the models are saved, the outbox and counts; it never includes the passcode or URL. `js/views/report.js` is the sheet (Send / Copy / preview). `VERSION` now lives in util.js.
+- **Reading reports:** open the Birddex Data sheet → Diagnostics tab (newest at the bottom). The `details` column is JSON.
+- **Cropper:** the view transform (translate + scale, with `--z` counter-scaling the handles) opens focused on the box. Pinch and pan run on the stage via a pointer map; there's also wheel zoom on desktop. setPointerCapture is wrapped in try.
+- **Lightbox 🔍 Zoom in:** for a non-crop photo with no `-crop` sibling, runs autoZoom on cleanPhotoUrl(p) and uploads `<id>-crop`.
+- Tests: tests/heard_report.py (feeds the chickadee clip in as a fake microphone WAV, then one-tap heard, log-sheet heard, the Dex/bird page, a later sighting, report send and an old-backend fallback); tests/zoom.py now also covers pinch, Whole photo and Zoom in on an older photo; backend tests for heard and report.
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

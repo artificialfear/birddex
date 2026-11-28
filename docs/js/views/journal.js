@@ -119,7 +119,7 @@ function logView() {
       const feeder = state.Feeders.find(f => f.id === s.feederId);
       const sp = state.byName.get(s.species);
       return `<button class="item" data-sighting="${esc(s.id)}">${thumb(s.species)}<div class="body"><b>${esc(s.species)}${first ? ' <span class="pill rarity r-' + (sp?.rarity || 'Common') + '" style="font-size:10.5px;padding:2px 7px">FIRST</span>' : ''}</b>
-      <div class="small muted">${[fmtTime(s.ts), s.count > 1 ? '×' + s.count : '', feeder ? feeder.name : '', s.tempF ? s.tempF + '°F' : '', s.notes].filter(Boolean).map(esc).join(' · ')}</div></div></button>`;
+      <div class="small muted">${[fmtTime(s.ts), s.heard ? '🔊 Heard' : '', s.count > 1 ? '×' + s.count : '', feeder ? feeder.name : '', s.tempF ? s.tempF + '°F' : '', s.notes].filter(Boolean).map(esc).join(' · ')}</div></div></button>`;
     }).join('')}</div>`).join('') + (byDay.size > showDays ? `<button class="btn block" style="margin-top:14px" data-act="more">Show older days</button>` : '');
 }
 

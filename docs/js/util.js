@@ -1,3 +1,4 @@
+export const VERSION = '1.8.0';
 // Small shared helpers: escaping, dates, ids, icons, toasts.
 
 export const $ = (s, el = document) => el.querySelector(s);

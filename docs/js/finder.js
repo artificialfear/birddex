@@ -1,6 +1,7 @@
+import { note } from './diag.js';
 // Bird finder: locates birds in a photo (CenterNet COCO model, on the phone) for auto-zoom and long-press crops.
 const SIZE = 512;
-let worker = null, seq = 0;
+let worker = null, seq = 0, backendName = '';
 const waiting = new Map();
 
 function getWorker() {
@@ -10,6 +11,7 @@ function getWorker() {
     const w = waiting.get(data.id);
     if (!w) return;
     waiting.delete(data.id);
+    if (data.backend) backendName = data.backend;
     if (data.message === 'error') w.reject(new Error(data.error)); else w.resolve(data.results);
   };
   worker.onerror = e => { for (const w of waiting.values()) w.reject(new Error(e.message || 'Bird finder failed')); waiting.clear(); worker = null; };
@@ -101,8 +103,11 @@ export function cropJpeg(d, box, max = 1600, quality = 0.88) {
 
 /** One step for the log screen: find the bird and return a sharp zoomed crop from the full-resolution file. */
 export async function autoZoom(src) {
+  const t0 = performance.now();
   const d = await toDrawable(src);
-  const birds = await findBirds(d);
+  let birds;
+  try { birds = await findBirds(d); } catch (e) { note('finder', 'Bird finder failed: ' + e.message); throw e; }
+  note('finder', `Bird finder: ${birds.length ? 'bird ' + Math.round(birds[0].score * 100) + '%' : 'no bird'} on ${d.w}x${d.h} in ${Math.round(performance.now() - t0)} ms (${backendName || '?'})`);
   const box = birds.length && birds[0].score >= 0.3 ? zoomBox(birds[0], d.w, d.h) : null;
   if (!box) return null;
   return { box, dataUrl: cropJpeg(d, box), score: birds[0].score };

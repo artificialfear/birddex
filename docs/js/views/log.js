@@ -3,6 +3,7 @@ import { esc, icon, localStamp, toast, $, $$, RARITY_XP, fmtDate, trackOverlay }
 import { state, save, remove, mutate, newId, speciesStat, nowFreq, isOutOfSeason, scopeList } from '../store.js';
 import { autoZoom } from '../finder.js';
 import { onLongPress, openCropper } from '../cropper.js';
+import { cleanPhotoUrl } from '../card.js';
 import { isCrop, fullIdOf } from '../store.js';
 import { hydrateImages, weatherAt, readPhoto, photoUrl, photoTag, refImage, stopAudio } from '../media.js';
 import { rarityPill, thumb } from './common.js';
@@ -10,9 +11,10 @@ import { setCover } from './bird.js';
 import { openCard } from '../card.js';
 
 const SEXES = [['', 'Not sure'], ['M', '♂ Male'], ['F', '♀ Female'], ['MF', '♂♀ Both']];
+const howSeg = (sel = '') => `<div class="seg" id="howSeg"><button type="button" data-how="" class="${sel ? '' : 'on'}">👁 Seen it</button><button type="button" data-how="1" class="${sel ? 'on' : ''}">🔊 Heard only</button></div>`;
 const sexSeg = (sel = '') => `<div class="seg" id="sexSeg">${SEXES.map(([k, l]) => `<button type="button" data-sex="${k}" class="${sel === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
-function sheet(html, { onClose } = {}) {
+export function sheet(html, { onClose } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
   wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
@@ -36,17 +38,19 @@ export function openLog(opts = {}) {
   stopAudio();
   let species = opts.species || '';
   let sex = '';
+  let heard = opts.heard ? '1' : '';
   let photos = []; // {name, status:'reading'|'ok'|'bad', dataUrl, exif, error}
   let tsTouched = false;
 
   const s = sheet(`
     <div class="sheet-head"><h3>Log a sighting</h3><button class="icon-btn" data-close aria-label="Close">${icon.close}</button></div>
-    <div class="stack">
+    <div class="stack ${opts.heard ? 'heard-mode' : ''}" id="logStack">
       <div id="pickedBox"></div>
       <div id="pickerBox">
         <div class="search"><span>${icon.search}</span><input class="input" id="pickQ" placeholder="Which bird? Type a name" autocomplete="off"></div>
         <div class="list picker-list" id="pickList"></div>
       </div>
+      <div class="field"><span>How did you find it?</span>${howSeg(heard)}</div>
       <div class="field hidden" id="sexField"><span>Male or female? <span class="muted">(this bird looks different by sex)</span></span>${sexSeg()}</div>
       <div class="row">
         <label class="field grow"><span>When</span><input class="input" type="datetime-local" id="ts" value="${localStamp()}"></label>
@@ -54,7 +58,7 @@ export function openLog(opts = {}) {
       </div>
       ${state.Feeders.length ? `<label class="field"><span>Feeder</span><select class="input" id="feeder">${feederOptions(opts.feederId || '')}</select></label>` : ''}
       <label class="field"><span>Notes</span><textarea class="input" id="notes" placeholder="Behavior, where it was, anything memorable">${esc(opts.notes || '')}</textarea></label>
-      <div class="field"><span>Photos</span>
+      <div class="field" id="photoField"><span>Photos</span>
         <div class="thumbs" id="thumbs"><label class="add-photo" title="Add photos">${icon.camera}<input type="file" id="file" accept="image/*" multiple hidden></label></div>
         <div class="tiny muted" style="margin-top:6px">Birddex zooms in on the bird for the Dex photo and keeps the full photo too. Tap <b>Zoomed</b> to use just the full photo. The photo’s own date/time is used when it has one.</div>
       </div>
@@ -130,9 +134,10 @@ export function openLog(opts = {}) {
     }
   });
   el.addEventListener('click', e => {
-    const t = e.target.closest('[data-pick],[data-act],[data-step],[data-rm],[data-sex],[data-zoom]');
+    const t = e.target.closest('[data-pick],[data-act],[data-step],[data-rm],[data-sex],[data-zoom],[data-how]');
     if (!t) return;
     if (t.dataset.pick) { species = t.dataset.pick; drawPicked(); }
+    if (t.dataset.how !== undefined) { heard = t.dataset.how; $$('#howSeg button', el).forEach(b => b.classList.toggle('on', b === t)); $('#logStack', el).classList.toggle('heard-mode', !!heard); }
     if (t.dataset.sex !== undefined) { sex = t.dataset.sex; $$('#sexSeg button', el).forEach(b => b.classList.toggle('on', b === t)); }
     if (t.dataset.act === 'change') { species = ''; drawPicked(); $('#pickQ', el).focus(); }
     if (t.dataset.step) { const c = $('#count', el); c.value = Math.max(1, (parseInt(c.value) || 1) + Number(t.dataset.step)); }
@@ -147,14 +152,15 @@ export function openLog(opts = {}) {
     btns.forEach(b => (b.disabled = true));
     const ts = $('#ts', el).value || localStamp();
     const before = speciesStat(sp.name);
-    const wasSeen = before.seen, hadPhoto = before.photographed;
+    const wasFound = before.seen, wasSeen = before.sawIt, hadPhoto = before.photographed;
+    if (heard) { sex = ''; photos = []; } // heard only: no sex or photos
     const hadSexPhoto = { M: !!before.malePhoto, F: !!before.femalePhoto };
     const hadSex = { M: !!before.male, F: !!before.female };
     const wx = await Promise.race([weatherAt(ts), new Promise(r => setTimeout(() => r(null), 3500))]);
     const rec = {
       id: newId(), ts, species: sp.name, count: Math.max(1, parseInt($('#count', el).value) || 1),
       feederId: $('#feeder', el)?.value || '', notes: $('#notes', el).value.trim(),
-      tempF: wx?.tempF ?? '', weather: wx?.weather || '', createdAt: new Date().toISOString(), sex
+      tempF: wx?.tempF ?? '', weather: wx?.weather || '', createdAt: new Date().toISOString(), sex, heard
     };
     await Promise.all(photos.map(p => p.job));
     if (photos.some(p => p.finding)) {
@@ -178,7 +184,9 @@ export function openLog(opts = {}) {
     }
     const oos = isOutOfSeason(sp, new Date(ts));
     let xp = 1 + (oos ? 20 : 0);
-    if (!wasSeen) xp += RARITY_XP[sp.rarity];
+    const half = Math.round(RARITY_XP[sp.rarity] / 2);
+    if (heard) { if (!wasFound) xp += half; }
+    else if (!wasSeen) xp += wasFound ? RARITY_XP[sp.rarity] - half : RARITY_XP[sp.rarity];
     if (!hadPhoto && firstShot) xp += Math.round(RARITY_XP[sp.rarity] / 2);
     const newSexes = sp.dimorphic ? ['M', 'F'].filter(k => sex.includes(k) && !hadSex[k]) : [];
     const pairDone = sp.dimorphic && wasSeen && newSexes.length && ['M', 'F'].every(k => hadSex[k] || sex.includes(k));
@@ -191,11 +199,15 @@ export function openLog(opts = {}) {
       openCard(sp, { reveal: true, xp, extra: `${sexWord(firstShot.sex)} added to your card!` + (pairDone ? ' Pair complete!' : '') });
     } else if (pairDone) {
       toast(`${sp.name}: both sexes found! Pair complete · +${xp} XP`, 3600);
+    } else if (heard) {
+      if (!wasFound) celebrate(sp, { xp, newSpecies: true, newPhoto: false, oos, heard: true });
+      else toast(`Logged ${sp.name} as heard · +${xp} XP`);
     } else if (!wasSeen) {
-      celebrate(sp, { xp, newSpecies: true, newPhoto: false, oos, img: firstShot?.localData });
+      if (wasFound) toast(`${sp.name}: seen at last! It was heard-only before · +${xp} XP`, 3600);
+      else celebrate(sp, { xp, newSpecies: true, newPhoto: false, oos, img: firstShot?.localData });
     } else toast(`Logged ${sp.name} · +${xp} XP${oos ? ' (out-of-season bonus!)' : ''}`);
     if (more) {
-      species = ''; photos = []; drawThumbs(); drawPicked();
+      species = ''; photos = []; sex = ''; drawThumbs(); drawPicked();
       $('#notes', el).value = ''; $('#count', el).value = 1;
       btns.forEach(b => (b.disabled = false));
     } else s.close();
@@ -217,15 +229,19 @@ export function openSightingEditor(id) {
         <label class="field"><span>How many</span><input class="input" id="count" inputmode="numeric" value="${esc(rec.count || 1)}" style="width:90px"></label>
       </div>
       ${state.Feeders.length ? `<label class="field"><span>Feeder</span><select class="input" id="feeder">${feederOptions(rec.feederId)}</select></label>` : ''}
+      <div class="field"><span>How did you find it?</span>${howSeg(rec.heard || '')}</div>
       ${state.byName.get(rec.species)?.dimorphic ? `<div class="field"><span>Male or female?</span>${sexSeg(rec.sex || '')}</div>` : ''}
       <label class="field"><span>Notes</span><textarea class="input" id="notes">${esc(rec.notes)}</textarea></label>
       ${rec.tempF ? `<div class="weather-chip">${esc(rec.tempF)}°F · ${esc(rec.weather)}</div>` : ''}
       <div class="row"><button class="btn danger" id="del">${icon.trash} Delete</button><span class="grow"></span><button class="btn primary" id="save">Save changes</button></div>
     </div>`);
-  let esex = rec.sex || '';
-  s.el.addEventListener('click', e => { const b = e.target.closest('[data-sex]'); if (b) { esex = b.dataset.sex; $$('#sexSeg button', s.el).forEach(x => x.classList.toggle('on', x === b)); } });
+  let esex = rec.sex || '', eheard = rec.heard || '';
+  s.el.addEventListener('click', e => {
+    const b = e.target.closest('[data-sex]'); if (b) { esex = b.dataset.sex; $$('#sexSeg button', s.el).forEach(x => x.classList.toggle('on', x === b)); }
+    const h = e.target.closest('[data-how]'); if (h) { eheard = h.dataset.how; $$('#howSeg button', s.el).forEach(x => x.classList.toggle('on', x === h)); }
+  });
   $('#save', s.el).addEventListener('click', async () => {
-    await save('Sightings', { ...rec, sex: esex, ts: $('#ts', s.el).value || rec.ts, count: Math.max(1, parseInt($('#count', s.el).value) || 1), feederId: $('#feeder', s.el)?.value ?? rec.feederId, notes: $('#notes', s.el).value.trim() });
+    await save('Sightings', { ...rec, sex: eheard ? '' : esex, heard: eheard, ts: $('#ts', s.el).value || rec.ts, count: Math.max(1, parseInt($('#count', s.el).value) || 1), feederId: $('#feeder', s.el)?.value ?? rec.feederId, notes: $('#notes', s.el).value.trim() });
     toast('Sighting updated'); s.close();
   });
   $('#del', s.el).addEventListener('click', async () => {
@@ -245,6 +261,7 @@ export function openLightbox(species, photoId) {
     <div class="lb-hint">${isCrop(p) ? 'Zoomed-in copy · ' : ''}Long-press a bird to crop it</div>
     <div class="lb-bar"><div class="grow"><b>${esc(species)}</b><div class="small" style="opacity:.75">${p.takenAt ? fmtDate(p.takenAt, { year: true }) : ''}</div></div>
     ${full ? '<button class="btn" data-a="full">Full photo</button>' : ''}
+    ${!isCrop(p) && !state.Photos.some(x => x.id === p.id + '-crop') ? '<button class="btn" data-a="autozoom">🔍 Zoom in</button>' : ''}
     ${state.byName.get(species)?.dimorphic ? `<button class="btn ${p.sex === 'M' ? 'primary' : ''}" data-a="sexM">♂</button><button class="btn ${p.sex === 'F' ? 'primary' : ''}" data-a="sexF">♀</button>` : ''}
     <button class="btn" data-a="cover">${icon.star} Dex photo</button>
     ${p.fileId ? `<a class="btn" target="_blank" rel="noopener" href="https://drive.google.com/file/d/${esc(p.fileId)}/view">Full size</a>` : ''}
@@ -258,6 +275,17 @@ export function openLightbox(species, photoId) {
     if (e.target.classList.contains('lb-img') || a === 'close') return closeLb();
     if (a === 'cover') { await setCover(species, p.id); closeLb(); }
     if (a === 'full') { closeLb(); setTimeout(() => openLightbox(species, full.id), 50); }
+    if (a === 'autozoom') {
+      const btn = e.target.closest('[data-a]'); btn.disabled = true; btn.textContent = 'Finding the bird…';
+      try {
+        const img = await new Promise(async (res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Couldn’t load the photo')); i.src = await cleanPhotoUrl(p); });
+        const z = await autoZoom(img);
+        if (!z) { toast('Couldn’t find a bird to zoom in on. Long-press it to crop by hand.', 4000); btn.remove(); return; }
+        await mutate('uploadPhoto', { id: p.id + '-crop', species: p.species, takenAt: p.takenAt, sightingId: p.sightingId || '', caption: '', sex: p.sex || '', dataUrl: z.dataUrl });
+        toast('Zoomed-in copy added. It’s now the Dex photo', 3500);
+        closeLb(); setTimeout(() => openLightbox(species, p.id + '-crop'), 50);
+      } catch (err) { toast('Zoom failed: ' + err.message, 4000); btn.disabled = false; btn.textContent = '🔍 Zoom in'; }
+    }
     if (a === 'sexM' || a === 'sexF') {
       if (!p.fileId) return toast('Wait for the photo to finish uploading, then tag it');
       const v = a === 'sexM' ? 'M' : 'F';
@@ -272,17 +300,18 @@ export function openLightbox(species, photoId) {
   });
 }
 
-export async function celebrate(sp, { xp, newSpecies, newPhoto, oos, img }) {
+export async function celebrate(sp, { xp, newSpecies, newPhoto, oos, img, heard }) {
   const ref = img || (await refImage(sp.name)).thumb;
   const c = document.createElement('div');
   c.className = 'celebrate';
   c.innerHTML = `<div class="box r-${sp.rarity}">
     <div class="ring">${ref ? `<img src="${esc(ref)}" alt="">` : ''}</div>
-    <div class="kicker">${newSpecies ? (sp.rarity === 'Legendary' ? 'Legendary find!' : 'New species!') : 'New photo!'}</div>
+    <div class="kicker">${heard ? 'New species, heard! 🔊' : newSpecies ? (sp.rarity === 'Legendary' ? 'Legendary find!' : 'New species!') : 'New photo!'}</div>
     <h3>${esc(sp.name)}</h3>
     ${rarityPill(sp.rarity)}
     <div class="xp">+${xp} XP</div>
     ${newSpecies && newPhoto ? '<div class="extra">Seen and photographed in one go 📸</div>' : ''}
+    ${heard ? '<div class="extra">Heard-only counts toward your Dex. See it to complete the entry and earn the rest of the XP.</div>' : ''}
     ${oos ? '<div class="extra out-season">Out-of-season bonus +20</div>' : ''}
     <button class="btn primary block" style="margin-top:10px">Nice!</button></div>`;
   document.body.appendChild(c);

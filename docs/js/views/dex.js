@@ -13,14 +13,15 @@ const ui = {
   q: ''
 };
 
-const FILTERS = [['all', 'All'], ['unseen', 'Not seen'], ['seen', 'Seen'], ['needsex', 'Need ♂/♀'], ['nophoto', 'Need photo'], ['photo', 'Photographed'], ['now', 'Likely now']];
+const FILTERS = [['all', 'All'], ['unseen', 'Not seen'], ['seen', 'Seen'], ['heard', '🔊 Heard only'], ['needsex', 'Need ♂/♀'], ['nophoto', 'Need photo'], ['photo', 'Photographed'], ['now', 'Likely now']];
 const SORTS = [['num', 'Dex #'], ['rarity', 'Rarity'], ['now', 'Likely now'], ['az', 'A–Z']];
 
 export function render() {
   const list = scopeList(ui.scope);
   const seen = list.filter(s => speciesStat(s.name).seen).length;
   const complete = list.filter(s => speciesStat(s.name).complete).length;
-  const needSex = seen - complete;
+  const heardOnly = list.filter(s => speciesStat(s.name).heardOnly).length;
+  const needSex = seen - complete - heardOnly;
   const today = localStamp().slice(0, 10);
   const bd = birdOfDay(today);
   const bdFound = state.Sightings.some(x => x.species === bd.name && x.ts.startsWith(today));
@@ -53,7 +54,7 @@ export function render() {
       <div class="bar stacked"><i class="seen" style="width:${pct(seen)}%"></i><i class="complete" style="width:${pct(complete)}%"></i><i class="photo" style="width:${pct(photo)}%"></i></div>
       <div class="legend">
         <span><span class="sw" style="background:var(--accent)"></span><b>${complete}</b> complete</span>
-        <span><span class="sw" style="background:color-mix(in srgb,var(--accent) 35%,transparent)"></span><b>${seen}</b> seen${needSex ? ` · ${needSex} need ♂/♀` : ''}</span>
+        <span><span class="sw" style="background:color-mix(in srgb,var(--accent) 35%,transparent)"></span><b>${seen}</b> found${heardOnly ? ` · ${heardOnly} 🔊 heard only` : ''}${needSex ? ` · ${needSex} need ♂/♀` : ''}</span>
         <span><span class="sw" style="background:var(--legendary)"></span><b>${photo}</b> photographed (${pct(photo)}%)</span>
       </div>
     </div>
@@ -83,7 +84,8 @@ function filtered() {
   if (ui.filter === 'unseen') list = list.filter(s => !st(s).seen);
   if (ui.filter === 'photo') list = list.filter(s => st(s).photographed);
   if (ui.filter === 'nophoto') list = list.filter(s => st(s).seen && !st(s).photographed);
-  if (ui.filter === 'needsex') list = list.filter(s => st(s).seen && !st(s).complete);
+  if (ui.filter === 'needsex') list = list.filter(s => st(s).sawIt && !st(s).complete);
+  if (ui.filter === 'heard') list = list.filter(s => st(s).heardOnly);
   if (ui.filter === 'now') list = list.filter(s => nowFreq(s).f >= 0.05);
   const r = s => RARITIES.indexOf(s.rarity);
   if (ui.sort === 'rarity') list = [...list].sort((a, b) => r(b) - r(a) || a.n - b.n);

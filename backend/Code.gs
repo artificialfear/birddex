@@ -10,7 +10,7 @@
  */
 
 var TABLES = {
-  Sightings: ['id', 'ts', 'species', 'count', 'feederId', 'notes', 'tempF', 'weather', 'createdAt', 'updatedAt', 'sex'],
+  Sightings: ['id', 'ts', 'species', 'count', 'feederId', 'notes', 'tempF', 'weather', 'createdAt', 'updatedAt', 'sex', 'heard'],
   Photos: ['id', 'species', 'fileId', 'takenAt', 'sightingId', 'caption', 'createdAt', 'sex'],
   Feeders: ['id', 'name', 'type', 'active', 'createdAt'],
   FeederLog: ['id', 'date', 'feederId', 'food', 'notes', 'createdAt'],
@@ -18,7 +18,8 @@ var TABLES = {
 };
 var CACHE_TABLES = {
   Taxonomy: ['comName', 'sciName', 'code'],
-  CallsCache: ['key', 'json', 'fetchedAt']
+  CallsCache: ['key', 'json', 'fetchedAt'],
+  Diagnostics: ['at', 'version', 'browser', 'note', 'summary', 'details']
 };
 var CALLS_MAX_AGE_DAYS = 30;
 var EBIRD = 'https://api.ebird.org/v2';
@@ -120,6 +121,7 @@ function route_(action, p) {
     case 'taxonomy': return taxonomy_(p.names || []);
     case 'calls': return calls_(p.name, p.sci);
     case 'nearby': return nearby_(p);
+    case 'report': return withLock_(function () { return report_(p); });
     default: throw new Error('Unknown action: ' + action);
   }
 }
@@ -351,6 +353,21 @@ function sheet_(name) {
   if (!sh) throw new Error('Missing tab "' + name + '" — run Birddex > 1. Set up');
   if (!headersChecked_[name]) { ensureHeaders_(sh, name); headersChecked_[name] = true; }
   return sh;
+}
+
+/** "Report a problem" from the app: one row per report in the Diagnostics tab (created on first use). Newest first. */
+function report_(p) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Diagnostics');
+  if (!sh) {
+    sh = ss.insertSheet('Diagnostics');
+    sh.getRange(1, 1, 1, CACHE_TABLES.Diagnostics.length).setValues([CACHE_TABLES.Diagnostics]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  var cut = function (v, n) { v = v == null ? '' : (typeof v === 'string' ? v : JSON.stringify(v)); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
+  var row = [new Date().toISOString(), cut(p.version, 20), cut(p.browser, 200), cut(p.note, 2000), cut(p.summary, 2000), cut(p.details, 45000)];
+  sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+  return { saved: true };
 }
 
 /** New columns are added to the end of a table; write any missing header names so older sheets keep working. */

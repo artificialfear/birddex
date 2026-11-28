@@ -42,7 +42,7 @@ export function render(params) {
   </div>
 
   <div class="status-row">
-    <div class="status-box ${g.seen ? 'done' : ''}"><div class="ic">${icon.eye}</div><div><b>${g.seen ? 'Seen' : 'Not seen yet'}</b><span>${g.first ? 'First: ' + fmtDate(g.first.ts, { year: true }) : g.seen ? 'From a photo' : 'Keep watching!'}${g.sightings.length > 1 ? ` · ${g.sightings.length} logs` : ''}</span></div></div>
+    <div class="status-box ${g.sawIt ? 'done' : g.heardOnly ? 'heard' : ''}"><div class="ic">${g.heardOnly ? '🔊' : icon.eye}</div><div><b>${g.sawIt ? 'Seen' : g.heardOnly ? 'Heard only' : 'Not seen yet'}</b><span>${g.heardOnly ? 'See it to complete · ' : ''}${g.first ? 'First: ' + fmtDate(g.first.ts, { year: true }) : g.seen ? 'From a photo' : 'Keep watching!'}${g.sightings.length > 1 ? ` · ${g.sightings.length} logs` : ''}</span></div></div>
     <div class="status-box cam ${g.photographed ? 'done' : ''}"><div class="ic">${icon.camera}</div><div><b>${g.photographed ? 'Photographed' : 'No photo yet'}</b><span>${g.photos.length ? g.photos.length + ' photo' + (g.photos.length > 1 ? 's' : '') : 'Snap one for bonus XP'}</span></div></div>
   </div>
   ${sp.dimorphic ? `<div class="sex-row">

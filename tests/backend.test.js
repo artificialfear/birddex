@@ -203,6 +203,25 @@ test('old sheets without the sex column are migrated and sex is stored', () => {
   assert.strictEqual(up.data.sex, 'M');
 });
 
+test('heard flag is stored on sightings', () => {
+  const { call } = makeEnv();
+  call('save', { table: 'Sightings', record: { id: 'h1', ts: '2026-11-28T08:00', species: 'Barred Owl', heard: '1' } });
+  assert.strictEqual(call('getData').data.Sightings[0].heard, '1');
+});
+
+test('report writes a Diagnostics row, creating the tab on older sheets, and trims huge details', () => {
+  const { call, sheets } = makeEnv();
+  delete sheets.Diagnostics; // sheets set up before v1.8 don't have it
+  const r = call('report', { version: '1.8.0', browser: 'Brave', note: 'mic blocked', summary: 'mic=denied', details: 'x'.repeat(60000) });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  const rows = sheets.Diagnostics._data.filter(x => x && x.some(v => v));
+  assert.strictEqual(rows[0][0], 'at');
+  assert.strictEqual(rows[1][1], '1.8.0');
+  assert.strictEqual(rows[1][3], 'mic blocked');
+  assert.ok(rows[1][5].length <= 45000);
+  assert.ok(!('Diagnostics' in call('getData').data), 'reports are not sent back to the app');
+});
+
 test('rejects non-image uploads', () => {
   const { call } = makeEnv();
   assert.strictEqual(call('uploadPhoto', { id: 'p', species: 'x', dataUrl: 'hello' }).ok, false);

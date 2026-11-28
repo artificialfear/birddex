@@ -12,6 +12,7 @@ import * as nearby from './views/nearby.js';
 import * as settings from './views/settings.js';
 import * as listen from './views/listen.js';
 import './botd.js';
+import './diag.js';
 
 const routes = [
   [/^#\/dex$/, dex, 'dex'],

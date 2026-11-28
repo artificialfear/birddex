@@ -1,4 +1,5 @@
-import { esc, icon, toast, $ } from '../util.js';
+import { esc, icon, toast, $, VERSION } from '../util.js';
+import { openReport } from './report.js';
 import { state, config, setConfig, sync, api, setSetting, ownerName, home, DEFAULT_HOME, resetLocal, pendingOps, loadTaxonomy } from '../store.js';
 
 export function render() {
@@ -23,6 +24,12 @@ export function render() {
   </div>
 
   <div class="card stack">
+    <h2>Something not working?</h2>
+    <p class="small muted" style="margin:0">Sends Mat a short technical report (no photos or passcode) so he can fix it.</p>
+    <button class="btn" id="report">Report a problem</button>
+  </div>
+
+  <div class="card stack">
     <h2>Data</h2>
     <button class="btn" id="export">Download a backup (JSON)</button>
     <button class="btn danger" id="reset">Clear this device’s cache</button>
@@ -36,7 +43,7 @@ export function render() {
     Reference images: <a href="https://www.wikipedia.org" target="_blank" rel="noopener">Wikipedia / Wikimedia Commons</a>.
     Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.
     Sound ID: <a href="https://birdnet.cornell.edu" target="_blank" rel="noopener">BirdNET</a> model (CC BY-SA 4.0) via TensorFlow.js.
-    <div style="margin-top:8px">Built for ${esc(ownerName())} by Mat. v1.7.0</div>
+    <div style="margin-top:8px">Built for ${esc(ownerName())} by Mat. v${VERSION}</div>
   </div>`;
 }
 
@@ -75,6 +82,7 @@ export function mount(root) {
       $('#connStatus', root).innerHTML = `<b style="color:var(--danger)">${esc(e.message)}</b>`;
     }
   });
+  $('#report', root).addEventListener('click', () => openReport());
   $('#syncNow', root).addEventListener('click', async () => { await sync(); $('#connStatus', root).innerHTML = statusLine(); });
   $('#export', root).addEventListener('click', async () => {
     const data = { exportedAt: new Date().toISOString(), Sightings: state.Sightings, Photos: state.Photos.map(({ localData, ...p }) => p), Feeders: state.Feeders, FeederLog: state.FeederLog, Settings: state.Settings, pending: (await pendingOps()).length };

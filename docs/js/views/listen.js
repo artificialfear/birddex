@@ -1,7 +1,10 @@
 // Sound ID: listens through the microphone and runs BirdNET (in a worker, on the phone) every 1.5 s,
 // showing only Gwinnett species. Tap "Log" on a match to record it.
 import { esc, icon, toast, $, inAppBrowser } from '../util.js';
-import { state, nowFreq, speciesStat } from '../store.js';
+import { state, nowFreq, speciesStat, save, newId } from '../store.js';
+import { note } from '../diag.js';
+import { openReport } from './report.js';
+import { RARITY_XP, localStamp } from '../util.js';
 import { hydrateImages } from '../media.js';
 import { thumb } from './common.js';
 import { openLog } from './log.js';
@@ -9,7 +12,7 @@ import { openLog } from './log.js';
 const SR = 48000, WIN = 144000;
 const S = {
   worker: null, ready: false, progress: 0, error: '',
-  listening: false, ctx: null, stream: null, node: null, analyser: null,
+  listening: false, heardLogged: new Set(), loadStart: 0, ctx: null, stream: null, node: null, analyser: null,
   ring: new Float32Array(SR * 6), filled: 0, busy: false, timer: null, raf: null,
   dets: new Map(), threshold: Number(localStorage.getItem('bd.sidth')) || 0.35, root: null,
   saved: null, micProblem: ''
@@ -26,16 +29,18 @@ async function modelSaved() {
 
 function ensureWorker() {
   if (S.worker) return;
+  S.loadStart = performance.now();
   S.worker = new Worker('birdnet/birdnet-worker.js');
   S.worker.onmessage = ({ data }) => {
     if (data.message === 'progress') { S.progress = data.progress; drawStatus(); }
     if (data.message === 'ready') {
       S.ready = true; S.progress = 100;
+      note('soundid', `Sound ID ready (${data.backend || 'backend ?'}, ${Math.round(performance.now() - (S.loadStart || 0))} ms)`);
       modelSaved().then(v => { S.saved = v; drawStatus(); });
       navigator.storage?.persist?.().catch(() => {}); // ask Android not to clear the saved model
       drawStatus();
     }
-    if (data.message === 'error') { S.error = data.error; drawStatus(); }
+    if (data.message === 'error') { S.error = data.error; note('soundid', 'Sound ID failed: ' + data.error); drawStatus(); }
     if (data.message === 'results') { S.busy = false; onResults(data.results); }
   };
 }
@@ -61,6 +66,7 @@ async function start() {
     S.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
   } catch (e) {
     S.micProblem = inAppBrowser() ? 'inapp' : e.name === 'NotFoundError' ? 'nomic' : 'blocked';
+    note('mic', `Microphone refused: ${e.name} ${e.message}`);
     drawStatus();
     return;
   }
@@ -126,8 +132,9 @@ const HELP = {
   unsupported: `<b>This browser can't use the microphone.</b> Open Birddex in Chrome.`
 };
 function statusHtml() {
-  if (S.micProblem) return `<div class="banner warn" style="text-align:left">${icon.info}<div>${HELP[S.micProblem]}</div></div>`;
-  if (S.error) return `<div class="banner warn">${icon.info}<div>Sound ID couldn’t start: ${esc(S.error)}. It needs a recent Chrome with WebGL.</div></div>`;
+  const rep = '<div style="margin-top:8px"><button class="btn small" data-report>Still stuck? Report a problem</button></div>';
+  if (S.micProblem) return `<div class="banner warn" style="text-align:left">${icon.info}<div>${HELP[S.micProblem]}${rep}</div></div>`;
+  if (S.error) return `<div class="banner warn">${icon.info}<div>Sound ID couldn’t start: ${esc(S.error)}. It needs a recent Chrome with WebGL.${rep}</div></div>`;
   const loading = S.worker && !S.ready;
   const loadLine = loading ? `<div class="small muted">${S.saved ? 'Loading Sound ID from this phone…' : 'Downloading the bird-sound model (one time only)…'} ${S.progress}%</div><div class="bar" style="margin-top:6px"><i style="width:${S.progress}%"></i></div>` : '';
   if (S.listening) return `<div class="small" style="color:var(--danger);font-weight:700">Listening… point the phone toward the bird</div>${loadLine}`;
@@ -154,7 +161,7 @@ function drawDets() {
     return `<div class="item det">${thumb(d.name)}<div class="body"><b>${esc(d.name)}</b>
       <div class="small muted"><span class="gem r-${sp?.rarity}"></span> ${sp?.rarity || ''} · ${ago(d.last)}${g.seen ? '' : ' · <b style="display:inline;color:var(--accent)">new!</b>'}${unusual ? ' · <span class="out-season">unusual this time of year — double-check</span>' : ''}</div>
       <div class="conf"><i style="width:${Math.round(d.best * 100)}%"></i></div></div>
-      <div class="end"><button class="btn primary" data-log="${esc(d.name)}">Log</button><div class="tiny">${Math.round(d.best * 100)}%</div></div></div>`;
+      <div class="end"><div class="row" style="gap:6px">${S.heardLogged.has(d.name) ? '<span class="btn small" aria-disabled="true">✓ Heard</span>' : `<button class="btn small primary" data-heard="${esc(d.name)}" data-conf="${Math.round(d.best * 100)}">🔊 Heard</button>`}<button class="btn small" data-log="${esc(d.name)}">Saw it</button></div><div class="tiny">${Math.round(d.best * 100)}%</div></div></div>`;
   }).join('')}</div>` : `<div class="empty small">${S.listening ? 'Nothing recognized yet. Songs work better than single chips.' : 'Birds you hear will appear here.'}</div>`;
   hydrateImages($('#dets', S.root));
 }
@@ -188,8 +195,23 @@ export function mount(root) {
   $('#th', root).addEventListener('input', e => { S.threshold = Number(e.target.value); localStorage.setItem('bd.sidth', S.threshold); $('#thv', root).textContent = Math.round(S.threshold * 100) + '%'; });
   $('#clearDets', root).addEventListener('click', () => { S.dets.clear(); drawDets(); });
   root.addEventListener('click', e => {
+    if (e.target.closest('[data-report]')) return openReport(`Sound ID: ${S.micProblem || S.error || ''}`);
+    const h = e.target.closest('[data-heard]');
+    if (h) return logHeard(h.dataset.heard, h.dataset.conf);
     const b = e.target.closest('[data-log]');
-    if (b) openLog({ species: b.dataset.log, notes: 'Heard — identified with Sound ID' });
+    if (b) openLog({ species: b.dataset.log, notes: 'Heard and seen — identified with Sound ID' });
   });
 }
 export function unmount() { stop(); }
+
+/** One tap: log the bird as heard right now. */
+async function logHeard(name, conf) {
+  const sp = state.byName.get(name);
+  if (!sp) return;
+  const before = speciesStat(name);
+  await save('Sightings', { id: newId(), ts: localStamp(), species: name, count: 1, feederId: '', notes: `Identified with Sound ID (${conf}% match)`, tempF: '', weather: '', createdAt: new Date().toISOString(), sex: '', heard: '1' });
+  S.heardLogged.add(name);
+  drawDets();
+  const xp = 1 + (before.seen ? 0 : Math.round(RARITY_XP[sp.rarity] / 2));
+  toast(before.seen ? `Logged ${name} as heard · +${xp} XP` : `New species, heard! ${name} 🔊 · +${xp} XP`, 3200);
+}
