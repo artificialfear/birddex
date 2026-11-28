@@ -355,7 +355,7 @@ function sheet_(name) {
   return sh;
 }
 
-/** "Report a problem" from the app: one row per report in the Diagnostics tab (created on first use). Newest first. */
+/** "Report a problem" from the app: one row per report in the Diagnostics tab (created on first use), newest at the bottom. */
 function report_(p) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName('Diagnostics');
