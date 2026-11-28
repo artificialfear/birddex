@@ -3,7 +3,7 @@ import { state, scopeList, speciesStat, nowFreq, xpSummary, levelFor, ownerName 
 import { hydrateImages } from '../media.js';
 import { dexCard, rarityPill, birdImg } from './common.js';
 import { birdOfDay, BOTD_XP } from '../botd.js';
-import { localStamp } from '../util.js';
+import { localStamp, inAppBrowser } from '../util.js';
 
 const ui = {
   scope: localStorage.getItem('bd.scope') || 'Backyard',
@@ -31,6 +31,7 @@ export function render() {
   const counts = ['Backyard', 'Local', 'County'].map(s => [s, scopeList(s).length]);
 
   return `
+  ${inAppBrowser() ? `<div class="banner warn">${icon.info}<div><b>Open Birddex in Chrome.</b> You’re inside another app’s browser, which blocks the microphone and may forget downloads. Tap <b>⋮ → Open in Chrome</b>, then <b>⋮ → Add to Home screen</b>.</div></div>` : ''}
   <a class="botd r-${bd.rarity}" href="#/bird/${bd.n}">
     <div class="botd-img">${birdImg(bd.name)}</div>
     <div class="botd-body">

@@ -139,3 +139,7 @@ export function trackOverlay(remove) {
 export function closeAllOverlays() {
   while (overlayStack.length) overlayStack[overlayStack.length - 1].close(false);
 }
+
+/** True inside another app's built-in browser (Facebook, Messenger, Instagram, Google app, Android WebView),
+ *  which often blocks the microphone and doesn't keep downloads. */
+export const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|Snapchat|; wv\)|GSA\//.test(navigator.userAgent);

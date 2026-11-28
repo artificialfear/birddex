@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.3.0, 2026-11-28)
+## Status (v1.4.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -36,6 +36,11 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 ## v1.3.0
 - Single black/orange theme. Palette lives in the `:root` block of app.css (`--accent: #ff7a1a`, `--on-accent` for text on orange). Card colors are hard-coded in card.js. Legendary changed to bright gold (#ffd23f) so it doesn't read as the orange accent. theme.js always sets dark; the settings toggle was removed.
 - Back button: `trackOverlay()` in util.js pushes a history entry per pop-up. popstate closes the top one, and closing in-app pops the entry (skipPops guard). Every pop-up must go through it (log sheets, lightbox, celebrate, card overlay, feeder/refill sheets); e2e covers it.
+
+## v1.4.0 (Chris's first real use)
+- Reported: no mic prompt, and asked to download the model every launch. Causes: getUserMedia ran after the model loaded (outside the tap); the status text always showed the download wording; the model was revalidated on every launch through the network-first SW.
+- Fix: sw.js serves `/birdnet/` cache-first from `birddex-birdnet-v1`, which activate() never deletes. listen.js requests the mic first, captures audio while the worker loads, checks the cache to show "saved on this phone", calls navigator.storage.persist(), and has help panels (blocked / in-app browser / no mic). `inAppBrowser()` UA check in util.js; banner on the Dex. SW now registers on any secure context (including localhost for tests).
+- tests/soundid_offline.py: download once → offline reload → model loads with no network; blocked mic shows help.
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

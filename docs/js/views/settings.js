@@ -36,7 +36,7 @@ export function render() {
     Reference images: <a href="https://www.wikipedia.org" target="_blank" rel="noopener">Wikipedia / Wikimedia Commons</a>.
     Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.
     Sound ID: <a href="https://birdnet.cornell.edu" target="_blank" rel="noopener">BirdNET</a> model (CC BY-SA 4.0) via TensorFlow.js.
-    <div style="margin-top:8px">Built for ${esc(ownerName())} by Mat. v1.3.0</div>
+    <div style="margin-top:8px">Built for ${esc(ownerName())} by Mat. v1.4.0</div>
   </div>`;
 }
 

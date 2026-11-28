@@ -99,7 +99,7 @@ onChange(() => {
 init().then(() => render());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && config.api) sync(); });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && window.isSecureContext) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
   // When a new version takes over, reload once so every module is the new one.

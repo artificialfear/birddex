@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 — 2026-11-28
+- **Sound ID downloads once.** The 52 MB model is now kept on the phone in its own storage that app updates don't clear, and works offline. The Listen screen says when it's already saved.
+- **Microphone prompt fixed.** The app now asks for the mic the moment you tap, and starts listening while the model loads. If the mic is blocked, Listen shows how to allow it.
+- Warning when Birddex is opened inside another app's browser (Facebook, Messenger and the like), which blocks the mic and may forget downloads.
+
 ## 1.3.0 — 2026-11-28
 - **Black and orange theme** across the whole app and the Birddex cards (Chris's pick). New orange-on-black app icon. The light/dark switch was removed.
 - **Back button closes pop-ups.** On Android, Back now closes the open sheet, photo viewer, card or form instead of leaving the screen.

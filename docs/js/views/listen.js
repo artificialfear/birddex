@@ -1,6 +1,6 @@
 // Sound ID: listens through the microphone and runs BirdNET (in a worker, on the phone) every 1.5 s,
 // showing only Gwinnett species. Tap "Log" on a match to record it.
-import { esc, icon, toast, $ } from '../util.js';
+import { esc, icon, toast, $, inAppBrowser } from '../util.js';
 import { state, nowFreq, speciesStat } from '../store.js';
 import { hydrateImages } from '../media.js';
 import { thumb } from './common.js';
@@ -11,15 +11,30 @@ const S = {
   worker: null, ready: false, progress: 0, error: '',
   listening: false, ctx: null, stream: null, node: null, analyser: null,
   ring: new Float32Array(SR * 6), filled: 0, busy: false, timer: null, raf: null,
-  dets: new Map(), threshold: Number(localStorage.getItem('bd.sidth')) || 0.35, root: null
+  dets: new Map(), threshold: Number(localStorage.getItem('bd.sidth')) || 0.35, root: null,
+  saved: null, micProblem: ''
 };
+
+const MODEL_CACHE = 'birddex-birdnet-v1';
+async function modelSaved() {
+  try {
+    if (!('caches' in window)) return false;
+    const c = await caches.open(MODEL_CACHE);
+    return !!(await c.match(new URL('birdnet/model/group1-shard13of13.bin', location.href).pathname));
+  } catch { return false; }
+}
 
 function ensureWorker() {
   if (S.worker) return;
   S.worker = new Worker('birdnet/birdnet-worker.js');
   S.worker.onmessage = ({ data }) => {
     if (data.message === 'progress') { S.progress = data.progress; drawStatus(); }
-    if (data.message === 'ready') { S.ready = true; S.progress = 100; drawStatus(); if (S.wantStart) start(); }
+    if (data.message === 'ready') {
+      S.ready = true; S.progress = 100;
+      modelSaved().then(v => { S.saved = v; drawStatus(); });
+      navigator.storage?.persist?.().catch(() => {}); // ask Android not to clear the saved model
+      drawStatus();
+    }
     if (data.message === 'error') { S.error = data.error; drawStatus(); }
     if (data.message === 'results') { S.busy = false; onResults(data.results); }
   };
@@ -38,12 +53,20 @@ function onResults(results) {
 }
 
 async function start() {
-  if (!S.ready) { S.wantStart = true; ensureWorker(); drawStatus(); return; }
-  S.wantStart = false;
+  if (S.listening) return;
+  S.micProblem = '';
+  // Ask for the microphone right away, while this still counts as Chris's tap.
+  if (!navigator.mediaDevices?.getUserMedia) { S.micProblem = inAppBrowser() ? 'inapp' : 'unsupported'; drawStatus(); return; }
   try {
     S.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
-  } catch (e) { toast('Microphone permission is needed for Sound ID'); return; }
+  } catch (e) {
+    S.micProblem = inAppBrowser() ? 'inapp' : e.name === 'NotFoundError' ? 'nomic' : 'blocked';
+    drawStatus();
+    return;
+  }
+  ensureWorker(); // loads the model from the phone (or downloads it the first time) while we start listening
   S.ctx = new AudioContext({ sampleRate: SR });
+  S.ctx.resume().catch(() => {});
   await S.ctx.audioWorklet.addModule('birdnet/audio-processor.js');
   const src = S.ctx.createMediaStreamSource(S.stream);
   S.node = new AudioWorkletNode(S.ctx, 'audio-processor');
@@ -56,7 +79,7 @@ async function start() {
   src.connect(S.node); src.connect(S.analyser);
   S.listening = true; S.filled = 0;
   S.timer = setInterval(() => {
-    if (S.busy || S.filled < WIN) return;
+    if (!S.ready || S.busy || S.filled < WIN) return;
     S.busy = true;
     const pcm = S.ring.slice(S.ring.length - WIN);
     S.worker.postMessage({ message: 'predict', pcm, minConf: 0.15 }, [pcm.buffer]);
@@ -66,7 +89,7 @@ async function start() {
 }
 
 export function stop() {
-  S.listening = false; S.wantStart = false;
+  S.listening = false;
   clearInterval(S.timer); cancelAnimationFrame(S.raf);
   S.stream?.getTracks().forEach(t => t.stop());
   S.ctx?.close().catch(() => {});
@@ -95,11 +118,22 @@ function drawSpectro() {
   step();
 }
 
+const HELP = {
+  inapp: `<b>Birddex is open inside another app's browser</b> (like Facebook, Messenger or a text app). Those browsers block the microphone and forget downloads.<ol><li>Tap <b>⋮</b> (or the share icon) → <b>Open in Chrome</b>.</li><li>In Chrome, tap <b>⋮ → Add to Home screen</b> and use Birddex from that icon from now on.</li></ol>`,
+  blocked: `<b>The microphone is blocked for Birddex.</b> Chrome won't ask again until it's allowed:<ol><li>In Chrome, tap the <b>settings icon left of the web address</b> → <b>Permissions</b> → <b>Microphone</b> → <b>Allow</b>. (Using the home-screen app? Open Chrome → <b>⋮ → Settings → Site settings → Microphone</b>, find <b>artificialfear.github.io</b>, set it to <b>Allow</b>.)</li><li>Also check <b>Android Settings → Apps → Chrome → Permissions → Microphone → Allow</b>.</li><li>Come back and tap the mic again.</li></ol>`,
+  nomic: `<b>No microphone was found.</b> Check that nothing else (a call or recorder app) is using it, then try again.`,
+  unsupported: `<b>This browser can't use the microphone.</b> Open Birddex in Chrome.`
+};
 function statusHtml() {
+  if (S.micProblem) return `<div class="banner warn" style="text-align:left">${icon.info}<div>${HELP[S.micProblem]}</div></div>`;
   if (S.error) return `<div class="banner warn">${icon.info}<div>Sound ID couldn’t start: ${esc(S.error)}. It needs a recent Chrome with WebGL.</div></div>`;
-  if (S.worker && !S.ready) return `<div class="small muted">Loading the bird-sound model… ${S.progress}%</div><div class="bar" style="margin-top:6px"><i style="width:${S.progress}%"></i></div>`;
-  if (!S.worker) return `<div class="small muted">First time: downloads a 52 MB sound model once (Wi-Fi recommended). After that it works offline and nothing you record leaves the phone.</div>`;
-  return S.listening ? '<div class="small" style="color:var(--danger);font-weight:700">Listening… point the phone toward the bird</div>' : '<div class="small muted">Ready. Tap the mic to start listening.</div>';
+  const loading = S.worker && !S.ready;
+  const loadLine = loading ? `<div class="small muted">${S.saved ? 'Loading Sound ID from this phone…' : 'Downloading the bird-sound model (one time only)…'} ${S.progress}%</div><div class="bar" style="margin-top:6px"><i style="width:${S.progress}%"></i></div>` : '';
+  if (S.listening) return `<div class="small" style="color:var(--danger);font-weight:700">Listening… point the phone toward the bird</div>${loadLine}`;
+  if (loading) return loadLine;
+  if (S.saved) return '<div class="small muted">✓ Sound ID is saved on this phone, no download needed. Tap the mic to listen.</div>';
+  if (S.saved === false) return '<div class="small muted">The first time you tap the mic, Birddex downloads a 52 MB sound model (Wi-Fi recommended). It’s saved on the phone after that, works offline, and nothing you record leaves the phone.</div>';
+  return '<div class="small muted">Tap the mic to listen.</div>';
 }
 function drawStatus() {
   if (!S.root || !S.root.isConnected) return;
@@ -140,6 +174,13 @@ export function render() {
 
 export function mount(root) {
   S.root = root;
+  if (S.saved === null) modelSaved().then(v => { S.saved = v; drawStatus(); });
+  if (inAppBrowser()) { S.micProblem = 'inapp'; }
+  navigator.permissions?.query({ name: 'microphone' }).then(p => {
+    if (p.state === 'denied') { S.micProblem = 'blocked'; drawStatus(); }
+    p.onchange = () => { if (p.state !== 'denied' && S.micProblem === 'blocked') { S.micProblem = ''; drawStatus(); } };
+  }).catch(() => {});
+  setTimeout(drawStatus);
   drawDets();
   if (S.listening) drawSpectro();
   $('#micBtn', root).addEventListener('click', () => (S.listening ? stop() : start()));
