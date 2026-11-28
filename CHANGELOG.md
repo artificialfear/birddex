@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 — 2026-11-28
+- **Bird of the Day shows a picture.** It was never loading its image; now it loads first, before the Dex grid.
+- **Any photo format.** Photos are converted the moment they're picked, so iPhone/Android HEIC photos and Canon RAW files (.CR3/.CR2, using the camera's built-in preview) now work. Each photo shows "Reading…" then its preview.
+- **No more silent drops.** A file that can't be opened is outlined in red with a message instead of quietly vanishing. Photos that fail to upload retry on later syncs instead of being thrown away.
+- **Photos always show.** The phone keeps its own copy of each photo, and if a Google Drive link fails the app tries a second Drive address, then the saved copy.
+
 ## 1.4.0 — 2026-11-28
 - **Sound ID downloads once.** The 52 MB model is now kept on the phone in its own storage that app updates don't clear, and works offline. The Listen screen says when it's already saved.
 - **Microphone prompt fixed.** The app now asks for the mic the moment you tap, and starts listening while the model loads. If the mic is blocked, Listen shows how to allow it.

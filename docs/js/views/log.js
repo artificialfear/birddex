@@ -1,7 +1,7 @@
 // Log-a-sighting sheet, sighting editor, photo lightbox, and the "new bird!" celebration.
 import { esc, icon, localStamp, toast, $, $$, RARITY_XP, fmtDate, trackOverlay } from '../util.js';
 import { state, save, remove, mutate, newId, speciesStat, nowFreq, isOutOfSeason, scopeList } from '../store.js';
-import { hydrateImages, weatherAt, exifDate, resizePhoto, photoUrl, refImage, stopAudio } from '../media.js';
+import { hydrateImages, weatherAt, readPhoto, photoUrl, photoTag, refImage, stopAudio } from '../media.js';
 import { rarityPill, thumb } from './common.js';
 import { setCover } from './bird.js';
 import { openCard } from '../card.js';
@@ -33,7 +33,7 @@ export function openLog(opts = {}) {
   stopAudio();
   let species = opts.species || '';
   let sex = '';
-  let photos = []; // {file, preview, exif}
+  let photos = []; // {name, status:'reading'|'ok'|'bad', dataUrl, exif, error}
   let tsTouched = false;
 
   const s = sheet(`
@@ -87,7 +87,7 @@ export function openLog(opts = {}) {
   const drawThumbs = () => {
     const box = $('#thumbs', el);
     $$('.t', box).forEach(t => t.remove());
-    box.insertAdjacentHTML('afterbegin', photos.map((p, i) => `<div class="t"><img src="${p.preview}" alt=""><button data-rm="${i}" aria-label="Remove">×</button></div>`).join(''));
+    box.insertAdjacentHTML('afterbegin', photos.map((p, i) => `<div class="t ${p.status}">${p.status === 'ok' ? `<img src="${p.dataUrl}" alt="">` : `<div class="t-msg">${p.status === 'reading' ? 'Reading…' : 'Can’t read'}</div>`}<button data-rm="${i}" aria-label="Remove">×</button></div>`).join(''));
   };
   let wxTimer;
   const previewWx = () => {
@@ -103,13 +103,21 @@ export function openLog(opts = {}) {
   $('#pickQ', el)?.addEventListener('input', drawPicker);
   $('#ts', el).addEventListener('input', () => { tsTouched = true; previewWx(); });
   $('#file', el).addEventListener('change', async e => {
-    for (const file of e.target.files) {
-      const exif = await exifDate(file);
-      photos.push({ file, preview: URL.createObjectURL(file), exif });
-      if (exif && !tsTouched && photos.length === 1) { $('#ts', el).value = exif; previewWx(); toast('Using the photo’s date & time'); }
-    }
+    const files = [...e.target.files];
     e.target.value = '';
+    const added = files.map(f => ({ name: f.name, status: 'reading', file: f }));
+    photos.push(...added);
     drawThumbs();
+    for (const p of added) {
+      const job = readPhoto(p.file).then(r => { p.dataUrl = r.dataUrl; p.exif = r.exif; p.status = 'ok'; },
+        err => { p.status = 'bad'; p.error = err.message; toast(err.message, 5000); });
+      p.job = job;
+      await job;
+      delete p.file;
+      if (!photos.includes(p)) continue;
+      if (p.exif && !tsTouched && photos.filter(x => x.status === 'ok')[0] === p) { $('#ts', el).value = p.exif; previewWx(); toast('Using the photo’s date & time'); }
+      drawThumbs();
+    }
   });
   el.addEventListener('click', e => {
     const t = e.target.closest('[data-pick],[data-act],[data-step],[data-rm],[data-sex]');
@@ -137,20 +145,22 @@ export function openLog(opts = {}) {
       feederId: $('#feeder', el)?.value || '', notes: $('#notes', el).value.trim(),
       tempF: wx?.tempF ?? '', weather: wx?.weather || '', createdAt: new Date().toISOString(), sex
     };
+    await Promise.all(photos.map(p => p.job));
+    const good = photos.filter(p => p.status === 'ok');
     await save('Sightings', rec);
     let firstShot = null;
-    for (const p of photos) {
+    for (const p of good) {
       try {
-        const dataUrl = await resizePhoto(p.file);
+        const dataUrl = p.dataUrl;
         const shot = { id: newId(), species: sp.name, takenAt: p.exif || ts, sightingId: rec.id, caption: '', dataUrl, sex: sex === 'MF' ? '' : sex };
         if (!firstShot) firstShot = { id: shot.id, takenAt: shot.takenAt, localData: dataUrl, sex: shot.sex };
         await mutate('uploadPhoto', shot);
-      } catch (err) { toast('One photo couldn’t be read'); }
+      } catch (err) { toast('A photo couldn’t be saved: ' + err.message, 4500); }
     }
     const oos = isOutOfSeason(sp, new Date(ts));
     let xp = 1 + (oos ? 20 : 0);
     if (!wasSeen) xp += RARITY_XP[sp.rarity];
-    if (!hadPhoto && photos.length) xp += Math.round(RARITY_XP[sp.rarity] / 2);
+    if (!hadPhoto && firstShot) xp += Math.round(RARITY_XP[sp.rarity] / 2);
     const newSexes = sp.dimorphic ? ['M', 'F'].filter(k => sex.includes(k) && !hadSex[k]) : [];
     const pairDone = sp.dimorphic && wasSeen && newSexes.length && ['M', 'F'].every(k => hadSex[k] || sex.includes(k));
     if (pairDone) xp += Math.round(RARITY_XP[sp.rarity] / 2);
@@ -163,7 +173,7 @@ export function openLog(opts = {}) {
     } else if (pairDone) {
       toast(`${sp.name}: both sexes found! Pair complete · +${xp} XP`, 3600);
     } else if (!wasSeen) {
-      celebrate(sp, { xp, newSpecies: true, newPhoto: false, oos, img: photos[0]?.preview });
+      celebrate(sp, { xp, newSpecies: true, newPhoto: false, oos, img: firstShot?.localData });
     } else toast(`Logged ${sp.name} · +${xp} XP${oos ? ' (out-of-season bonus!)' : ''}`);
     if (more) {
       species = ''; photos = []; drawThumbs(); drawPicked();
@@ -211,7 +221,7 @@ export function openLightbox(species, photoId) {
   if (!p) return;
   const lb = document.createElement('div');
   lb.className = 'lightbox';
-  lb.innerHTML = `<div class="lb-img"><img src="${esc(photoUrl(p, 2000))}" alt="${esc(species)}"></div>
+  lb.innerHTML = `<div class="lb-img">${photoTag(p, 2000, `alt="${esc(species)}"`)}</div>
     <div class="lb-bar"><div class="grow"><b>${esc(species)}</b><div class="small" style="opacity:.75">${p.takenAt ? fmtDate(p.takenAt, { year: true }) : ''}</div></div>
     ${state.byName.get(species)?.dimorphic ? `<button class="btn ${p.sex === 'M' ? 'primary' : ''}" data-a="sexM">♂</button><button class="btn ${p.sex === 'F' ? 'primary' : ''}" data-a="sexF">♀</button>` : ''}
     <button class="btn" data-a="cover">${icon.star} Dex photo</button>

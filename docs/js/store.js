@@ -1,5 +1,5 @@
 // Data layer: species list, synced state, IndexedDB cache, offline outbox, Apps Script API.
-import { uid, weekIndex, dayKey, RARITY_XP } from './util.js';
+import { uid, weekIndex, dayKey, RARITY_XP, toast } from './util.js';
 let botdFn = null;
 export const registerBotd = fn => { botdFn = fn; };
 
@@ -38,6 +38,7 @@ const outbox = {
   all: () => tx('outbox', 'readonly', s => s.getAll()),
   add: op => tx('outbox', 'readwrite', s => s.add(op)),
   del: seq => tx('outbox', 'readwrite', s => s.delete(seq)),
+  put: op => tx('outbox', 'readwrite', s => s.put(op)),
   clear: () => tx('outbox', 'readwrite', s => s.clear())
 };
 
@@ -162,12 +163,27 @@ export async function flush(inner = false) {
         const result = await api(op.action, op.payload);
         if (op.action === 'uploadPhoto' && result) {
           const p = state.Photos.find(x => x.id === result.id);
-          if (p) { Object.assign(p, result); delete p.localData; }
+          if (p) {
+            // keep the phone's copy so the photo shows instantly (and offline) even if Drive is slow
+            if (p.localData) await kv.set('pd:' + p.id, p.localData).catch(() => {});
+            Object.assign(p, result); delete p.localData;
+          }
         }
         await outbox.del(op.seq);
       } catch (e) {
         if (e.offline || e.auth) { state.sync = e.offline ? 'offline' : 'error'; state.syncError = e.message; break; }
+        // Photos are precious: retry them on later syncs instead of throwing them away.
+        op.tries = (op.tries || 0) + 1;
+        if (op.action === 'uploadPhoto' && op.tries < 6) {
+          await outbox.put(op);
+          state.syncError = `A photo didn’t upload yet (${e.message}). It will retry.`;
+          continue;
+        }
         console.warn('Dropping failed change', op, e);   // a bad request will never succeed; don't block the queue
+        if (op.action === 'uploadPhoto') {
+          toast(`A ${op.payload.species} photo couldn’t upload after several tries: ${e.message}`, 6000);
+          state.Photos = state.Photos.filter(x => x.id !== op.payload.id);
+        }
         await outbox.del(op.seq);
       }
     }

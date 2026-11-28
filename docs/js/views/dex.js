@@ -102,6 +102,7 @@ function drawGrid(root) {
 }
 
 export function mount(root, rerender) {
+  const botd = root.querySelector('.botd'); if (botd) hydrateImages(botd); // first, so it isn't queued behind the grid
   drawGrid(root);
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-scope],[data-filter],[data-rarity]');

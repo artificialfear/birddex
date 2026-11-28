@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.4.0, 2026-11-28)
+## Status (v1.5.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -42,6 +42,14 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - Fix: sw.js serves `/birdnet/` cache-first from `birddex-birdnet-v1`, which activate() never deletes. listen.js requests the mic first, captures audio while the worker loads, checks the cache to show "saved on this phone", calls navigator.storage.persist(), and has help panels (blocked / in-app browser / no mic). `inAppBrowser()` UA check in util.js; banner on the Dex. SW now registers on any secure context (including localhost for tests).
 - tests/soundid_offline.py: download once → offline reload → model loads with no network; blocked mic shows help.
 
+## v1.5.0 (photo fixes)
+- Reported: Bird of the Day had no picture; Chris's first photo log showed a blank circle and no photo was saved (Sheet had the sighting, 0 Photos rows; live upload path tested fine from Mat's browser). Likely cause: an undecodable file (HEIC or Canon RAW) failed in resizePhoto at save time, the error was only a brief toast, and celebrate() got the raw object URL.
+- dex.js mount never hydrated `.botd`; now hydrates it before the grid (otherwise it queues behind ~110 Wikipedia lookups).
+- media.js `readPhoto(file)`: JPEG/PNG/WebP via createImageBitmap; HEIC via vendored heic2any 0.0.4 (MIT, `docs/vendor/`, loaded lazily, not in SW SHELL); RAW via scanning for embedded JPEG SOI markers and keeping the largest decodable one (stops at ≥1600px). Conversion happens on pick; log.js thumbs show reading/ok/bad states and save only `ok` photos.
+- store.js flush: failed uploadPhoto ops get `tries` and stay in the outbox (up to 6), then drop with a toast. Successful uploads copy localData to kv `pd:<id>` first.
+- `photoTag(p)` renders his photos with `data-pid`; a global capture-phase img error handler falls back Drive thumbnail → lh3 → kv `pd:` copy → backend `photoData`. hydratePhotos() swaps in the local copy when present.
+- tests/photos.py covers HEIC (pillow-heif), a fake CR3, an unreadable file, Bird of the Day image, both fallbacks, and the local copy. Needs `pip install pillow-heif`.
+
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.
 - Manual bumps: Eastern Screech-Owl → Uncommon; Whip-poor-will and Chuck-will's-widow → Rare (night birds are under-reported).
@@ -51,6 +59,7 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - "Caught" = Seen (any sighting or photo) and Photographed. Chris chose no "heard-only" status.
 
 ## Open items / ideas
+- Asked Mat (v1.5.0): which format Chris's photos are (phone HEIC, Canon RAW, or JPEG), to confirm the cause of the missing first photo. He needs to re-add that photo to the Cardinal sighting.
 - Mat never answered whether the sanctuary has a pond or creek. If it does, move Wood Duck, Green Heron, Belted Kingfisher and Louisiana Waterthrush into Backyard.
 - Chris logs in Merlin and Birddex separately. If he signs into eBird inside Merlin, an eBird "Download My Data" CSV import could pre-fill his life list (not built).
 - Mat asked for Merlin's exact Bird of the Day; not possible (see above). Birddex has its own.

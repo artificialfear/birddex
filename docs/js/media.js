@@ -66,6 +66,7 @@ export async function refImage(name) {
 /** Fill every <img data-ref="Bird Name" data-size="thumb|big"> as it scrolls into view. */
 let io;
 export function hydrateImages(root = document) {
+  hydratePhotos(root);
   if (!io) {
     io = new IntersectionObserver(entries => {
       for (const e of entries) {
@@ -188,16 +189,111 @@ function readTiffDate(v, t) {
 }
 
 /** Downscale to max 1600px JPEG data URL — keeps Drive storage and uploads small. */
-export async function resizePhoto(file, max = 1600, quality = 0.85) {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
-  let w, h, src;
-  if (bmp) { w = bmp.width; h = bmp.height; src = bmp; } else {
-    src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
-    w = src.naturalWidth; h = src.naturalHeight;
+async function decodeToJpeg(blob, max = 1600, quality = 0.85) {
+  let src, w, h;
+  try {
+    src = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+    w = src.width; h = src.height;
+  } catch {
+    const url = URL.createObjectURL(blob);
+    try {
+      src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('decode')); i.src = url; });
+      w = src.naturalWidth; h = src.naturalHeight;
+    } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
+  if (!w || !h) throw new Error('decode');
   const scale = Math.min(1, max / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.round(w * scale); c.height = Math.round(h * scale);
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', quality);
+  return { dataUrl: c.toDataURL('image/jpeg', quality), width: w, height: h };
+}
+export const resizePhoto = async (file, max, q) => (await decodeToJpeg(file, max, q)).dataUrl;
+
+let heicP;
+function loadHeic() {
+  return (heicP ||= new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'vendor/heic2any.min.js';
+    sc.onload = () => res(window.heic2any); sc.onerror = () => rej(new Error('HEIC decoder failed to load')); document.head.appendChild(sc);
+  }));
+}
+const isHeic = (file, head) => /\.(heic|heif)$/i.test(file.name) || /image\/hei[cf]/i.test(file.type) || /ftyp(heic|heix|hevc|mif1|msf1)/.test(head);
+const isRaw = file => /\.(cr3|cr2|crw|nef|arw|dng|orf|rw2|raf|pef|srw)$/i.test(file.name);
+
+/** RAW files (Canon .CR3/.CR2 etc.) carry a full-size JPEG preview inside; find the biggest one that decodes. */
+async function rawPreview(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const starts = [];
+  for (let i = 0; i < buf.length - 3 && starts.length < 40; i++) {
+    if (buf[i] === 0xFF && buf[i + 1] === 0xD8 && buf[i + 2] === 0xFF && (buf[i + 3] & 0xF0) === 0xE0 || (buf[i] === 0xFF && buf[i + 1] === 0xD8 && buf[i + 2] === 0xFF && buf[i + 3] === 0xDB)) starts.push(i);
+  }
+  let best = null;
+  for (const st of starts) {
+    try {
+      const r = await decodeToJpeg(new Blob([buf.subarray(st)], { type: 'image/jpeg' }));
+      if (!best || r.width * r.height > best.width * best.height) best = { ...r, exif: await exifDate(new Blob([buf.subarray(st, st + 262144)])) };
+      if (best.width >= 1600) break;
+    } catch { /* not a decodable JPEG; keep looking */ }
+  }
+  if (!best) throw new Error('raw');
+  return best;
+}
+
+/**
+ * Turn any chosen photo into an upload-ready JPEG: JPEG/PNG/WebP directly, HEIC via a decoder,
+ * camera RAW via its embedded JPEG. Returns { dataUrl, exif } or throws with a friendly message.
+ */
+export async function readPhoto(file) {
+  const head = await file.slice(0, 64).text().catch(() => '');
+  try {
+    if (isRaw(file)) {
+      const r = await rawPreview(file);
+      return { dataUrl: r.dataUrl, exif: r.exif };
+    }
+    if (isHeic(file, head)) {
+      const heic2any = await loadHeic();
+      const jpg = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+      const r = await decodeToJpeg(Array.isArray(jpg) ? jpg[0] : jpg);
+      return { dataUrl: r.dataUrl, exif: null };
+    }
+    const r = await decodeToJpeg(file);
+    return { dataUrl: r.dataUrl, exif: await exifDate(file) };
+  } catch (e) {
+    const kind = isRaw(file) ? 'RAW file' : isHeic(file, head) ? 'HEIC photo' : 'photo';
+    throw new Error(kind === 'photo' ? `Couldn’t open ${file.name}. It may be damaged or not a photo.` : `Couldn’t read this ${kind} (${file.name}). Try the JPEG version.`);
+  }
+}
+
+/* ---------------- Showing Drive photos reliably ----------------
+   <img data-pid> elements try: Drive thumbnail -> lh3 address -> copy saved on this phone -> backend copy. */
+document.addEventListener('error', async e => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.pid) return;
+  const step = Number(img.dataset.fb || 0);
+  img.dataset.fb = step + 1;
+  const fid = img.dataset.fid, w = img.dataset.w || 600;
+  if (step === 0 && fid) { img.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(fid)}=w${w}`; return; }
+  if (step <= 1) {
+    try {
+      const cached = await kv.get('pd:' + img.dataset.pid);
+      const url = cached || (await api('photoData', { id: img.dataset.pid })).dataUrl;
+      if (!cached) kv.set('pd:' + img.dataset.pid, url);
+      img.src = url;
+    } catch { img.dataset.fb = 9; img.classList.add('photo-missing'); }
+  }
+}, true);
+
+/** <img> markup for one of his photos, with the fallback chain above. */
+export function photoTag(p, size = 600, attrs = '') {
+  if (!p) return '';
+  if (p.localData) return `<img src="${p.localData}" ${attrs}>`;
+  return `<img src="${photoUrl(p, size)}" data-pid="${p.id}" data-fid="${p.fileId || ''}" data-w="${size}" loading="lazy" ${attrs}>`;
+}
+/** Use the phone's saved copy first when there is one (instant, works offline). */
+export async function hydratePhotos(root = document) {
+  for (const img of root.querySelectorAll('img[data-pid]:not([data-local])')) {
+    img.dataset.local = '1';
+    const cached = await kv.get('pd:' + img.dataset.pid);
+    if (cached) img.src = cached;
+  }
 }

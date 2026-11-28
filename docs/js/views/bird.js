@@ -1,6 +1,6 @@
 import { esc, icon, MONTHS, weekIndex, fmtDate, fmtTime, $, toast } from '../util.js';
 import { state, speciesStat, nowFreq, isOutOfSeason, settingJSON, setSetting, config } from '../store.js';
-import { hydrateImages, getCalls, toggleCall, photoUrl, refImage } from '../media.js';
+import { hydrateImages, getCalls, toggleCall, photoUrl, photoTag, refImage } from '../media.js';
 import { pad3, rarityPill } from './common.js';
 import { openLog, openLightbox, openSightingEditor } from './log.js';
 import { openCard } from '../card.js';
@@ -23,7 +23,7 @@ export function render(params) {
   const wk = weekIndex();
   const aab = sp.name.replace(/'/g, '').replace(/ /g, '_');
   const heroSrc = g.cover
-    ? `<img src="${esc(photoUrl(g.cover, 1600))}" alt="${esc(sp.name)}">`
+    ? photoTag(g.cover, 1600, `alt="${esc(sp.name)}"`)
     : `<img data-ref="${esc(sp.name)}" data-size="big" alt="${esc(sp.name)}" class="pending">`;
   const likelyText = now.f >= 0.2 ? 'Very likely right now' : now.f >= 0.05 ? 'Fairly likely right now' : now.f > 0.005 ? 'Possible right now' : 'Unlikely right now';
 
@@ -68,7 +68,7 @@ export function render(params) {
   </div>
 
   ${g.photos.length ? `<div class="section-title">Photos <span class="tiny muted">tap to view</span></div>
-  <div class="photo-grid">${g.photos.map(p => `<button class="ph" data-photo="${esc(p.id)}"><img src="${esc(photoUrl(p, 500))}" alt="" loading="lazy">${g.cover && g.cover.id === p.id ? `<span class="star">${icon.star}</span>` : ''}${p.sex ? `<span class="pending" style="left:5px;right:auto">${{ M: '♂', F: '♀', MF: '♂♀' }[p.sex] || ''}</span>` : ''}${p.localData ? '<span class="pending">Uploading</span>' : ''}</button>`).join('')}</div>` : ''}
+  <div class="photo-grid">${g.photos.map(p => `<button class="ph" data-photo="${esc(p.id)}">${photoTag(p, 500, 'alt=""')}${g.cover && g.cover.id === p.id ? `<span class="star">${icon.star}</span>` : ''}${p.sex ? `<span class="pending" style="left:5px;right:auto">${{ M: '♂', F: '♀', MF: '♂♀' }[p.sex] || ''}</span>` : ''}${p.localData ? '<span class="pending">Uploading</span>' : ''}</button>`).join('')}</div>` : ''}
 
   ${g.sightings.length ? `<div class="section-title">Your sightings</div>
   <div class="list">${[...g.sightings].reverse().map(s => {

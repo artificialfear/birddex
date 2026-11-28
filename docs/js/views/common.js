@@ -1,13 +1,13 @@
 import { esc, icon } from '../util.js';
 import { speciesStat, nowFreq } from '../store.js';
-import { photoUrl } from '../media.js';
+import { photoTag } from '../media.js';
 
 export const pad3 = n => String(n).padStart(3, '0');
 
 /** <img> for a bird: his cover photo if he has one, otherwise a lazy Wikipedia reference image. */
 export function birdImg(name, size = 'thumb') {
   const g = speciesStat(name);
-  if (g.cover) return `<img src="${esc(photoUrl(g.cover, size === 'big' ? 1600 : 500))}" alt="${esc(name)}" loading="lazy">`;
+  if (g.cover) return photoTag(g.cover, size === 'big' ? 1600 : 500, `alt="${esc(name)}"`);
   return `<img data-ref="${esc(name)}" data-size="${size}" alt="${esc(name)}" class="pending"><div class="ph">${icon.bird}</div>`;
 }
 

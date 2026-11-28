@@ -259,6 +259,12 @@ textarea.input { min-height: 80px; resize: vertical; }
 .thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
 .thumbs .t { width: 72px; height: 72px; border-radius: 10px; overflow: hidden; position: relative; background: var(--surface-2); }
 .thumbs .t img { width: 100%; height: 100%; object-fit: cover; }
+.thumbs .t-msg { display: grid; place-items: center; height: 100%; font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; padding: 4px; }
+.thumbs .t.bad { outline: 2px solid #e5484d; }
+.thumbs .t.bad .t-msg { color: #ff8a8d; }
+.thumbs .t.reading .t-msg { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+img.photo-missing { opacity: .25; }
 .thumbs .t button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; }
 .add-photo { width: 72px; height: 72px; border-radius: 10px; border: 1.5px dashed var(--line); display: grid; place-items: center; color: var(--muted); cursor: pointer; background: var(--surface); }
 .add-photo svg { width: 24px; height: 24px; }

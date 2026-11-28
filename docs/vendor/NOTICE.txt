@@ -1,0 +1,1 @@
+heic2any 0.0.4 (MIT, github.com/alexcorvi/heic2any) - HEIC/HEIF to JPEG, loaded only when a HEIC photo is chosen.
