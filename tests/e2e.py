@@ -77,9 +77,9 @@ def handle(action, p):
 
 errors = []
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(channel='chromium')
+    browser = pw.chromium.launch(channel='chromium', args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     def new_page(dark=False):
-        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, color_scheme='dark' if dark else 'light')
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, color_scheme='dark' if dark else 'light', permissions=['microphone'])
         page = ctx.new_page()
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -106,7 +106,12 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelectorAll('.dex-card img:not(.pending)').length >= 9", timeout=15000)
     shot(page, '01-dex')
     assert page.locator('.dex-card').count() == 110, page.locator('.dex-card').count()
-    assert '28' in page.locator('.progress-card .big').inner_text()
+    assert page.locator('.botd').count() == 1
+    big = page.locator('.progress-card .big').inner_text()
+    assert 'complete' in big and not big.startswith('28'), big  # dimorphic birds seen without sex aren't complete
+    page.click('[data-filter="needsex"]'); page.wait_for_timeout(200)
+    assert page.locator('.dex-card').count() > 5
+    page.click('[data-filter="all"]')
     page.click('[data-scope="County"]'); page.wait_for_timeout(300)
     assert page.locator('.dex-card').count() == 276
     page.click('[data-scope="Backyard"]')
@@ -157,6 +162,39 @@ with sync_playwright() as pw:
     hs = [s for s in DB['Sightings'] if s['species'] == 'Hermit Thrush'][0]
     assert str(hs['tempF']) == '51' and hs['weather'] == 'Partly cloudy', hs
 
+    # Male then female Downy Woodpecker -> pair complete
+    for sx in ['M', 'F']:
+        page.click('#fab'); page.wait_for_selector('#pickQ')
+        page.fill('#pickQ', 'downy'); page.click('[data-pick="Downy Woodpecker"]')
+        page.wait_for_selector('#sexField:not(.hidden)')
+        page.click(f'#sexSeg [data-sex="{sx}"]')
+        if sx == 'F': shot(page, '16-log-sex')
+        page.click('#saveBtn'); page.wait_for_timeout(900)
+    assert {r.get('sex') for r in DB['Sightings'] if r['species'] == 'Downy Woodpecker'} >= {'M', 'F'}
+    # Cardinal: tag existing photo male, then add a female photo -> card upgrade with split photo
+    page.goto(f'http://127.0.0.1:{PORT}/#/bird/{card}'); page.wait_for_selector('[data-photo]')
+    page.locator('[data-photo]').first.click(); page.click('[data-a="sexM"]'); page.wait_for_timeout(800)
+    assert any(p.get('sex') == 'M' and p['species'] == 'Northern Cardinal' for p in DB['Photos'])
+    page.click('#fab'); page.wait_for_selector('#pickQ')
+    page.fill('#pickQ', 'northern cardinal'); page.click('[data-pick="Northern Cardinal"]')
+    page.click('#sexSeg [data-sex="F"]')
+    with open('/tmp/test-photo-f.jpg', 'wb') as f: f.write(jpeg('female', 1600, 1200))
+    page.set_input_files('#file', '/tmp/test-photo-f.jpg'); page.wait_for_selector('#thumbs .t')
+    page.click('#saveBtn'); page.wait_for_selector('.card-stage.flipped'); page.wait_for_timeout(1500)
+    shot(page, '17-card-pair')
+    split = page.evaluate("""() => { const c = document.querySelector('.card-face.front'); const g = c.getContext('2d');
+      const px = g.getImageData(540, 700, 1, 1).data; return px[0] > 230 && px[1] > 230 && px[2] > 220; }""")
+    assert split, 'card should show the cream divider between male and female photos'
+    assert 'Female added' in page.locator('.card-xp').inner_text()
+    page.click('.card-actions [data-a="close"]')
+    # Sound ID screen with a fake microphone
+    page.goto(f'http://127.0.0.1:{PORT}/#/listen'); page.wait_for_selector('#micBtn')
+    page.click('#micBtn')
+    page.wait_for_function("document.querySelector('#sidStatus').innerText.includes('Listening') || document.querySelector('#sidStatus').innerText.includes('couldn')", timeout=120000)
+    assert 'Listening' in page.inner_text('#sidStatus'), page.inner_text('#sidStatus')
+    page.wait_for_timeout(4500)
+    shot(page, '18-listen')
+    page.click('#micBtn')
     # Seen-only new species still gets the normal celebration
     page.click('#fab'); page.wait_for_selector('#pickQ')
     page.fill('#pickQ', 'brown creeper'); page.click('[data-pick="Brown Creeper"]')

@@ -10,8 +10,8 @@
  */
 
 var TABLES = {
-  Sightings: ['id', 'ts', 'species', 'count', 'feederId', 'notes', 'tempF', 'weather', 'createdAt', 'updatedAt'],
-  Photos: ['id', 'species', 'fileId', 'takenAt', 'sightingId', 'caption', 'createdAt'],
+  Sightings: ['id', 'ts', 'species', 'count', 'feederId', 'notes', 'tempF', 'weather', 'createdAt', 'updatedAt', 'sex'],
+  Photos: ['id', 'species', 'fileId', 'takenAt', 'sightingId', 'caption', 'createdAt', 'sex'],
   Feeders: ['id', 'name', 'type', 'active', 'createdAt'],
   FeederLog: ['id', 'date', 'feederId', 'food', 'notes', 'createdAt'],
   Settings: ['key', 'value']
@@ -199,7 +199,7 @@ function uploadPhoto_(p) {
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   var rec = {
     id: p.id, species: p.species, fileId: file.getId(), takenAt: p.takenAt || '',
-    sightingId: p.sightingId || '', caption: p.caption || '', createdAt: new Date().toISOString()
+    sightingId: p.sightingId || '', caption: p.caption || '', createdAt: new Date().toISOString(), sex: p.sex || ''
   };
   save_('Photos', rec);
   return rec;
@@ -345,10 +345,22 @@ function fetchJson_(url, ebird) {
   return JSON.parse(res.getContentText());
 }
 
+var headersChecked_ = {};
 function sheet_(name) {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (!sh) throw new Error('Missing tab "' + name + '" — run Birddex > 1. Set up');
+  if (!headersChecked_[name]) { ensureHeaders_(sh, name); headersChecked_[name] = true; }
   return sh;
+}
+
+/** New columns are added to the end of a table; write any missing header names so older sheets keep working. */
+function ensureHeaders_(sh, name) {
+  var want = TABLES[name] || CACHE_TABLES[name];
+  if (!want) return;
+  var have = sh.getLastColumn() ? sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getDisplayValues()[0] : [];
+  if (have.length >= want.length && want.every(function (h, i) { return have[i] === h; })) return;
+  sh.getRange(1, 1, 1, want.length).setValues([want]).setFontWeight('bold');
+  if (sh.getMaxColumns() >= want.length) sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), want.length).setNumberFormat('@');
 }
 
 function withLock_(fn) {

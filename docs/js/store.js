@@ -1,5 +1,7 @@
 // Data layer: species list, synced state, IndexedDB cache, offline outbox, Apps Script API.
 import { uid, weekIndex, dayKey, RARITY_XP } from './util.js';
+let botdFn = null;
+export const registerBotd = fn => { botdFn = fn; };
 
 /* ---------------- IndexedDB (tiny key/value + outbox) ---------------- */
 const DB_NAME = 'birddex';
@@ -184,7 +186,7 @@ function applyLocal(op) {
   else if (op.action === 'delete') state[p.table] = state[p.table].filter(r => r.id !== p.id);
   else if (op.action === 'setSetting') state.Settings[p.key] = typeof p.value === 'string' ? p.value : JSON.stringify(p.value);
   else if (op.action === 'uploadPhoto') {
-    if (!state.Photos.some(x => x.id === p.id)) state.Photos.push({ id: p.id, species: p.species, takenAt: p.takenAt, sightingId: p.sightingId || '', caption: p.caption || '', localData: p.dataUrl, createdAt: new Date().toISOString() });
+    if (!state.Photos.some(x => x.id === p.id)) state.Photos.push({ id: p.id, species: p.species, takenAt: p.takenAt, sightingId: p.sightingId || '', caption: p.caption || '', sex: p.sex || '', localData: p.dataUrl, createdAt: new Date().toISOString() });
   } else if (op.action === 'deletePhoto') state.Photos = state.Photos.filter(r => r.id !== p.id);
 }
 function upsert(table, rec) {
@@ -251,18 +253,28 @@ export function stats() {
     g.last = s;
   }
   for (const p of state.Photos) get(p.species).photos.push(p);
+  const has = (v, x) => String(v || '').includes(x);
   const favs = settingJSON('favorites', {});
   for (const [name, g] of by) {
     g.photos.sort((a, b) => (b.takenAt || b.createdAt || '').localeCompare(a.takenAt || a.createdAt || ''));
     g.cover = g.photos.find(p => p.id === favs[name]) || g.photos[0] || null;
     g.seen = g.sightings.length > 0 || g.photos.length > 0;
     g.photographed = g.photos.length > 0;
+    const sp = state.byName.get(name);
+    g.dimorphic = !!sp?.dimorphic;
+    g.maleSighting = g.sightings.find(s => has(s.sex, 'M')) || null;
+    g.femaleSighting = g.sightings.find(s => has(s.sex, 'F')) || null;
+    g.malePhoto = g.photos.find(p => has(p.sex, 'M')) || null;
+    g.femalePhoto = g.photos.find(p => has(p.sex, 'F')) || null;
+    g.male = !!(g.maleSighting || g.malePhoto);
+    g.female = !!(g.femaleSighting || g.femalePhoto);
+    g.complete = g.seen && (!g.dimorphic || (g.male && g.female));
   }
   memoVersion = version;
   memo = by;
   return by;
 }
-export const speciesStat = name => stats().get(name) || { sightings: [], photos: [], seen: false, photographed: false, cover: null };
+export const speciesStat = name => stats().get(name) || { sightings: [], photos: [], seen: false, photographed: false, cover: null, dimorphic: !!state.byName.get(name)?.dimorphic, male: false, female: false, complete: false };
 
 export function scopeList(scope) {
   if (scope === 'Backyard') return state.species.filter(s => s.scope === 'Backyard');
@@ -294,8 +306,15 @@ export function xpSummary() {
     if (g.photographed) xp += Math.round(RARITY_XP[sp.rarity] / 2);
     xp += g.sightings.length; // 1 per sighting
     for (const s of g.sightings) if (isOutOfSeason(sp, new Date(s.ts))) xp += 20;
+    if (g.dimorphic && g.male && g.female) xp += Math.round(RARITY_XP[sp.rarity] / 2); // pair bonus
   }
-  return { xp, events };
+  // Bird of the Day bonus: once per day the day's bird was logged
+  const days = new Set();
+  for (const s of state.Sightings) {
+    const k = s.ts.slice(0, 10);
+    if (!days.has(k) && botdFn && botdFn(k)?.name === s.species) { days.add(k); xp += 15; }
+  }
+  return { xp, events, botdDays: days.size };
 }
 const TITLES = ['Fledgling', 'Feeder Watcher', 'Backyard Birder', 'Field Birder', 'Keen Lister', 'Ace Birder', 'Master Birder', 'Legendary Birder'];
 export function levelFor(xp) {

@@ -57,7 +57,7 @@ function spaced(ctx, text, x, y, spacing) {
 }
 
 /** Draw a card. `img` may be null (shows a placeholder). Returns the canvas. */
-export async function drawCard(canvas, sp, { img, captured } = {}) {
+export async function drawCard(canvas, sp, { img, img2 = null, captured, sexes = null } = {}) {
   const types = await loadTypes();
   const R = RARITY[sp.rarity];
   canvas.width = W; canvas.height = H;
@@ -110,10 +110,22 @@ export async function drawCard(canvas, sp, { img, captured } = {}) {
   ctx.restore();
   ctx.save(); rr(ctx, px, py, pw, ph, 28); ctx.clip();
   ctx.fillStyle = '#e6e9e1'; ctx.fillRect(px, py, pw, ph);
-  if (img) {
-    const s = Math.max(pw / img.width, ph / img.height);
-    const iw = img.width * s, ih = img.height * s;
-    ctx.drawImage(img, px + (pw - iw) / 2, py + (ph - ih) / 2, iw, ih);
+  const cover = (im, x, w) => {
+    const sc = Math.max(w / im.width, ph / im.height);
+    const iw = im.width * sc, ih = im.height * sc;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, py, w, ph); ctx.clip();
+    ctx.drawImage(im, x + (w - iw) / 2, py + (ph - ih) / 2, iw, ih); ctx.restore();
+  };
+  if (img && img2) {
+    const half = pw / 2;
+    cover(img, px, half); cover(img2, px + half, half);
+    ctx.fillStyle = '#fbf8ef'; ctx.fillRect(px + half - 3, py, 6, ph);
+    for (const [sym, x] of [['♂', px + 22], ['♀', px + half + 22]]) {
+      rr(ctx, x, py + 20, 62, 62, 18); ctx.fillStyle = 'rgba(15,22,18,.72)'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `900 48px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(sym, x + 31, py + 68); ctx.textAlign = 'left';
+    }
+  } else if (img) {
+    cover(img, px, pw);
   } else {
     ctx.fillStyle = '#b9c0b8'; ctx.font = `700 40px ${FONT}`; ctx.textAlign = 'center';
     ctx.fillText('Photo loading…', px + pw / 2, py + ph / 2); ctx.textAlign = 'left';
@@ -138,7 +150,8 @@ export async function drawCard(canvas, sp, { img, captured } = {}) {
   const typeList = (sp.types || []).map(t => types[t]).filter(Boolean);
   let bs = 34;
   const badgeW = size => { ctx.font = `800 ${size}px ${FONT}`; return typeList.reduce((a, T) => a + ctx.measureText(T.label.toUpperCase()).width + size * 3 + 16, 0); };
-  while (badgeW(bs) > W - 140 && bs > 22) bs -= 2;
+  const room = W - 140 - (sp.dimorphic ? 170 : 0);
+  while (badgeW(bs) > room && bs > 20) bs -= 2;
   let tx = 70; const ty = 1030, bh = Math.round(bs * 1.95);
   for (const T of typeList) {
     ctx.font = `800 ${bs}px ${FONT}`;
@@ -148,6 +161,19 @@ export async function drawCard(canvas, sp, { img, captured } = {}) {
     ctx.font = `${Math.round(bs * 1.15)}px ${FONT}`; ctx.fillText(T.icon, tx + bs * 0.55, ty + bh * 0.71);
     ctx.font = `800 ${bs}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(label, tx + bs * 2.2, ty + bh * 0.69);
     tx += w + 16;
+  }
+
+  // Male / female capture marks for species where they look different
+  if (sexes && sexes.dimorphic) {
+    let mx = W - 70 - 66;
+    for (const [sym, on] of [['♀', sexes.female], ['♂', sexes.male]]) {
+      ctx.beginPath(); ctx.arc(mx + 33, ty + 33, 31, 0, Math.PI * 2);
+      ctx.fillStyle = on ? '#2f6b4f' : '#e6e9e1'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = on ? '#2f6b4f' : '#c4cbc2'; ctx.stroke();
+      ctx.fillStyle = on ? '#fff' : '#9aa59f'; ctx.font = `900 46px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText(sym, mx + 33, ty + 49); ctx.textAlign = 'left';
+      mx -= 78;
+    }
   }
 
   // Field note
@@ -236,19 +262,26 @@ export async function openCard(sp, { reveal = false, photo = null, xp = 0, extra
   document.body.style.overflow = 'hidden';
   const front = ov.querySelector('.front'), back = ov.querySelector('.back');
   drawBack(back, sp);
-  const p = photo || speciesStat(sp.name).cover;
+  const g = speciesStat(sp.name);
+  const sexes = { dimorphic: !!sp.dimorphic, male: g.male || photo?.sex === 'M', female: g.female || photo?.sex === 'F' };
+  let p = photo || g.cover, p2 = null;
+  if (sp.dimorphic) {
+    const m = photo?.sex === 'M' ? photo : g.malePhoto, f = photo?.sex === 'F' ? photo : g.femalePhoto;
+    if (m && f) { p = m; p2 = f; }
+  }
   const captured = photo?.takenAt ? fmtCaptured(photo.takenAt) : capturedDate(sp);
-  await drawCard(front, sp, { img: null, captured });
+  await drawCard(front, sp, { img: null, captured, sexes });
   let exportable = false;
   try {
     const src = await cleanPhotoUrl(p);
-    if (src) { await drawCard(front, sp, { img: await loadImg(src), captured }); exportable = true; }
+    const src2 = p2 ? await cleanPhotoUrl(p2) : '';
+    if (src) { await drawCard(front, sp, { img: await loadImg(src), img2: src2 ? await loadImg(src2) : null, captured, sexes }); exportable = true; }
   } catch (e) {
     // Fall back to Drive thumbnail for display only (can't be exported without the backend)
     try {
       if (p?.fileId) {
         const i = await loadImg(`https://drive.google.com/thumbnail?id=${encodeURIComponent(p.fileId)}&sz=w1600`);
-        await drawCard(front, sp, { img: i, captured });
+        await drawCard(front, sp, { img: i, captured, sexes });
       }
     } catch { /* placeholder stays */ }
   }

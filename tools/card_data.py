@@ -322,3 +322,24 @@ S = {
  'Painted Bunting': ('seed,songbird', 'Often called the most colorful bird in North America. French settlers called it "nonpareil," meaning without equal.'),
  'Dickcissel': ('grass,seed', 'Named for its song, "dick-dick-ciss-ciss-ciss." It wanders widely in search of good grassland.'),
 }
+
+# Species where adult males and females can be told apart in the field.
+# For these, the Dex entry is only "complete" once both sexes are found.
+DIMORPHIC = set("""Wood Duck|Blue-winged Teal|Northern Shoveler|Gadwall|American Wigeon|Mallard|Northern Pintail|Green-winged Teal|Canvasback|Redhead|Ring-necked Duck|Greater Scaup|Lesser Scaup|Surf Scoter|White-winged Scoter|Black Scoter|Long-tailed Duck|Bufflehead|Common Goldeneye|Hooded Merganser|Common Merganser|Red-breasted Merganser|Ruddy Duck|Northern Bobwhite|Wild Turkey|Ruby-throated Hummingbird|Anna's Hummingbird|Calliope Hummingbird|Rufous Hummingbird|Allen's Hummingbird|Wilson's Phalarope|Magnificent Frigatebird|Anhinga|Northern Harrier|Belted Kingfisher|Yellow-bellied Sapsucker|Red-bellied Woodpecker|Downy Woodpecker|Hairy Woodpecker|Pileated Woodpecker|Northern Flicker|American Kestrel|Merlin|Purple Martin|Ruby-crowned Kinglet|Golden-crowned Kinglet|White-breasted Nuthatch|Red-breasted Nuthatch|Blue-gray Gnatcatcher|Eastern Bluebird|Varied Thrush|American Robin|House Sparrow|Evening Grosbeak|House Finch|Purple Finch|Redpoll|American Goldfinch|Dark-eyed Junco|Eastern Towhee|Bobolink|Orchard Oriole|Baltimore Oriole|Red-winged Blackbird|Brown-headed Cowbird|Rusty Blackbird|Golden-winged Warbler|Black-and-white Warbler|Prothonotary Warbler|Tennessee Warbler|Connecticut Warbler|MacGillivray's Warbler|Mourning Warbler|Common Yellowthroat|Hooded Warbler|American Redstart|Cape May Warbler|Cerulean Warbler|Northern Parula|Magnolia Warbler|Bay-breasted Warbler|Blackburnian Warbler|Northern Yellow Warbler|Chestnut-sided Warbler|Blackpoll Warbler|Black-throated Blue Warbler|Pine Warbler|Yellow-rumped Warbler|Townsend's Warbler|Black-throated Green Warbler|Canada Warbler|Wilson's Warbler|Summer Tanager|Scarlet Tanager|Northern Cardinal|Rose-breasted Grosbeak|Blue Grosbeak|Indigo Bunting|Painted Bunting|Dickcissel""".split('|'))
+
+# BirdNET label names that differ from current eBird names (BirdNET common name -> Birddex name)
+BIRDNET_ALIASES = {
+    'Velvet Scoter': 'White-winged Scoter', 'Willet': 'Prairie Willet', 'Herring Gull': 'American Herring Gull',
+    'Yellow-crowned Night-Heron': 'Yellow-crowned Night Heron', 'Black-crowned Night-Heron': 'Black-crowned Night Heron',
+    'Cattle Egret': 'Western Cattle-Egret', 'Barn Owl': 'American Barn Owl', 'Warbling Vireo': 'Eastern Warbling Vireo',
+    'House Wren': 'Northern House Wren', 'Marsh Wren': 'Eastern Marsh Wren', 'Common Redpoll': 'Redpoll',
+    'Hoary Redpoll': 'Redpoll', 'Yellow Warbler': 'Northern Yellow Warbler',
+}
+
+# Sister species that sound nearly identical but don't occur in Gwinnett: BirdNET matches go to the local bird.
+BIRDNET_STANDINS = {
+    'Black-capped Chickadee': 'Carolina Chickadee', 'Spotted Towhee': 'Eastern Towhee',
+    'Western Meadowlark': 'Eastern Meadowlark', "Bullock's Oriole": 'Baltimore Oriole',
+    'Lazuli Bunting': 'Indigo Bunting', 'Western Wood-Pewee': 'Eastern Wood-Pewee',
+    'Black-headed Grosbeak': 'Rose-breasted Grosbeak',
+}

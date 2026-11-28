@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-11-28
+- **Bird of the Day:** one featured Gwinnett bird each day, on the Dex. Logging it that day earns +15 XP.
+- **Sound ID:** tap 🎙️ to listen. BirdNET runs on the phone (52 MB one-time download, then offline) and lists Gwinnett birds it hears, each with a Log button.
+- **Male and female:** for the 100 species where they look different, log which you saw. Those Dex entries complete only once both are found, with a pair bonus. Cards show ♂/♀ marks and a side-by-side photo once both are photographed. Photos can be tagged ♂/♀.
+- New achievements: Pair Up, Matchmaker, Backyard Master, Daily Find, Daily Devotee, Good Ears.
+
 ## 1.1.0 — 2026-11-28
 - **Birddex cards.** The first photo of a new species reveals a collectible card: dex number, original bird-life types, capture date and a field note. Cards can be saved as an image or shared.
 - Every bird page now shows its types and a field note, plus "View Birddex card" once photographed.

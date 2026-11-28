@@ -186,6 +186,23 @@ test('photoData returns the stored photo as a data URL, only for known photo ids
   assert.strictEqual(call('photoData', { id: 'nope' }).ok, false);
 });
 
+test('old sheets without the sex column are migrated and sex is stored', () => {
+  const { call, sheets, ctx } = makeEnv();
+  // Simulate a v1.0 sheet: header row without "sex"
+  const sh = sheets.Sightings;
+  sh._data[0] = ['id', 'ts', 'species', 'count', 'feederId', 'notes', 'tempF', 'weather', 'createdAt', 'updatedAt'];
+  sh._data[1] = ['old1', '2026-11-01T08:00', 'Northern Cardinal', '1', '', '', '', '', '', ''];
+  ctx.headersChecked_ = {};
+  vm.runInContext('headersChecked_ = {}', ctx);
+  call('save', { table: 'Sightings', record: { id: 's2', ts: '2026-11-28T09:00', species: 'Northern Cardinal', count: 1, sex: 'F' } });
+  const d = call('getData').data;
+  assert.strictEqual(sh._data[0][10], 'sex');
+  assert.strictEqual(d.Sightings.find(r => r.id === 'old1').sex, '');
+  assert.strictEqual(d.Sightings.find(r => r.id === 's2').sex, 'F');
+  const up = call('uploadPhoto', { id: 'px', species: 'Northern Cardinal', sex: 'M', dataUrl: 'data:image/jpeg;base64,' + Buffer.from('x').toString('base64') });
+  assert.strictEqual(up.data.sex, 'M');
+});
+
 test('rejects non-image uploads', () => {
   const { call } = makeEnv();
   assert.strictEqual(call('uploadPhoto', { id: 'p', species: 'x', dataUrl: 'hello' }).ok, false);

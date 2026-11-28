@@ -4,6 +4,8 @@ import { hydrateImages, getCalls, toggleCall, photoUrl, refImage } from '../medi
 import { pad3, rarityPill } from './common.js';
 import { openLog, openLightbox, openSightingEditor } from './log.js';
 import { openCard } from '../card.js';
+import { birdOfDay } from '../botd.js';
+import { localStamp } from '../util.js';
 
 const SEASON_NOTE = {
   'Year-round': 'Here all year', Summer: 'Spring & summer visitor', Winter: 'Winter visitor',
@@ -35,7 +37,7 @@ export function render(params) {
     <div class="num">#${pad3(sp.n)}</div>
     <h2>${esc(sp.name)}</h2>
     ${tax.sci ? `<div class="sci">${esc(tax.sci)}</div>` : ''}
-    <div class="tags">${rarityPill(sp.rarity)}<span class="pill">${sp.scope}</span><span class="pill">${esc(sp.season)}</span></div>
+    <div class="tags">${birdOfDay(localStamp().slice(0, 10)).n === sp.n ? '<span class="pill" style="background:var(--accent);color:#fff">★ Bird of the Day</span>' : ''}${rarityPill(sp.rarity)}<span class="pill">${sp.scope}</span><span class="pill">${esc(sp.season)}</span></div>
     <div class="type-badges">${(sp.types || []).map(t => state.types[t]).filter(Boolean).map(T => `<span class="type-badge" style="background:${T.color}">${T.icon} ${esc(T.label)}</span>`).join('')}</div>
   </div>
 
@@ -43,6 +45,10 @@ export function render(params) {
     <div class="status-box ${g.seen ? 'done' : ''}"><div class="ic">${icon.eye}</div><div><b>${g.seen ? 'Seen' : 'Not seen yet'}</b><span>${g.first ? 'First: ' + fmtDate(g.first.ts, { year: true }) : g.seen ? 'From a photo' : 'Keep watching!'}${g.sightings.length > 1 ? ` · ${g.sightings.length} logs` : ''}</span></div></div>
     <div class="status-box cam ${g.photographed ? 'done' : ''}"><div class="ic">${icon.camera}</div><div><b>${g.photographed ? 'Photographed' : 'No photo yet'}</b><span>${g.photos.length ? g.photos.length + ' photo' + (g.photos.length > 1 ? 's' : '') : 'Snap one for bonus XP'}</span></div></div>
   </div>
+  ${sp.dimorphic ? `<div class="sex-row">
+    <div class="sex-box ${g.male ? 'on' : ''}"><div class="sym">♂</div><div><b>${g.male ? 'Male found' : 'Male needed'}</b><span>${g.malePhoto ? 'Photographed' : g.male ? 'Seen' : 'Males and females look different'}</span></div></div>
+    <div class="sex-box ${g.female ? 'on' : ''}"><div class="sym">♀</div><div><b>${g.female ? 'Female found' : 'Female needed'}</b><span>${g.femalePhoto ? 'Photographed' : g.female ? 'Seen' : 'Find both to complete'}</span></div></div>
+  </div>` : ''}
   <div class="row" style="margin-bottom:6px">
     <button class="btn primary grow" data-act="log">${icon.plus} Log sighting</button>
     <button class="btn grow" data-act="photo">${icon.camera} Add photo</button>
@@ -62,12 +68,12 @@ export function render(params) {
   </div>
 
   ${g.photos.length ? `<div class="section-title">Photos <span class="tiny muted">tap to view</span></div>
-  <div class="photo-grid">${g.photos.map(p => `<button class="ph" data-photo="${esc(p.id)}"><img src="${esc(photoUrl(p, 500))}" alt="" loading="lazy">${g.cover && g.cover.id === p.id ? `<span class="star">${icon.star}</span>` : ''}${p.localData ? '<span class="pending">Uploading</span>' : ''}</button>`).join('')}</div>` : ''}
+  <div class="photo-grid">${g.photos.map(p => `<button class="ph" data-photo="${esc(p.id)}"><img src="${esc(photoUrl(p, 500))}" alt="" loading="lazy">${g.cover && g.cover.id === p.id ? `<span class="star">${icon.star}</span>` : ''}${p.sex ? `<span class="pending" style="left:5px;right:auto">${{ M: '♂', F: '♀', MF: '♂♀' }[p.sex] || ''}</span>` : ''}${p.localData ? '<span class="pending">Uploading</span>' : ''}</button>`).join('')}</div>` : ''}
 
   ${g.sightings.length ? `<div class="section-title">Your sightings</div>
   <div class="list">${[...g.sightings].reverse().map(s => {
     const feeder = state.Feeders.find(f => f.id === s.feederId);
-    const bits = [fmtTime(s.ts), s.count > 1 ? `×${s.count}` : '', feeder ? 'at ' + feeder.name : '', s.tempF ? `${s.tempF}°F ${s.weather || ''}` : ''].filter(Boolean).join(' · ');
+    const bits = [{ M: '♂', F: '♀', MF: '♂♀' }[s.sex] || '', fmtTime(s.ts), s.count > 1 ? `×${s.count}` : '', feeder ? 'at ' + feeder.name : '', s.tempF ? `${s.tempF}°F ${s.weather || ''}` : ''].filter(Boolean).join(' · ');
     return `<button class="item" data-sighting="${esc(s.id)}"><div class="body"><b>${fmtDate(s.ts, { year: true })}</b><div class="small muted">${esc(bits)}${s.notes ? ' — ' + esc(s.notes) : ''}</div></div><div class="end">${icon.edit}</div></button>`;
   }).join('')}</div>` : ''}
 

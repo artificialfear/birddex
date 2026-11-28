@@ -17,7 +17,8 @@ export function dexCard(sp, { showLikely = false } = {}) {
   return `<a class="dex-card r-${sp.rarity} ${g.seen ? 'seen' : 'unseen'} ${sp.rarity === 'Legendary' ? 'legendary' : ''}" href="#/bird/${sp.n}">
     <div class="img">${birdImg(sp.name)}
       <span class="num">#${pad3(sp.n)}</span>
-      <span class="status">${g.seen ? `<i title="Seen">${icon.check}</i>` : ''}${g.photographed ? `<i class="cam" title="Photographed">${icon.camera}</i>` : ''}</span>
+      <span class="status">${g.complete ? `<i title="Complete">${icon.check}</i>` : ''}${g.photographed ? `<i class="cam" title="Photographed">${icon.camera}</i>` : ''}</span>
+      ${sp.dimorphic && g.seen ? `<span class="sexes"><b class="${g.male ? 'on' : ''}" title="Male">♂</b><b class="${g.female ? 'on' : ''}" title="Female">♀</b></span>` : ''}
       ${likely ? '<span class="likely-tag">Likely now</span>' : ''}
     </div>
     <div class="nm"><span class="gem"></span><span>${esc(sp.name)}</span></div>

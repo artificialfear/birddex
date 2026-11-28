@@ -1,6 +1,7 @@
 // Achievements and seasonal challenges, all computed from the sighting log.
 import { state, stats, isOutOfSeason, scopeList } from './store.js';
 import { dayKey, seasonOf, seasonWindow } from './util.js';
+import { xpSummary } from './store.js';
 
 const WOODPECKERS = ['Red-bellied Woodpecker', 'Downy Woodpecker', 'Hairy Woodpecker', 'Pileated Woodpecker', 'Northern Flicker', 'Yellow-bellied Sapsucker', 'Red-headed Woodpecker'];
 const OWLS = ['Barred Owl', 'Eastern Screech-Owl', 'Great Horned Owl'];
@@ -25,7 +26,11 @@ function ctx() {
   const countRarity = r => seen.filter(n => sp(n)?.rarity === r).length;
   const backyardSeen = scopeList('Backyard').filter(s => seenSet.has(s.name)).length;
   const commonBackyard = scopeList('Backyard').filter(s => s.rarity === 'Common');
-  return { seen, photo, seenSet, perDay, bestDay, seasons, outOfSeason, countGroup, countRarity, backyardSeen, commonBackyard };
+  const pairs = [...st].filter(([, g]) => g.dimorphic && g.male && g.female).length;
+  const yard = scopeList('Backyard');
+  const yardComplete = yard.filter(s => st.get(s.name)?.complete).length;
+  const botdDays = xpSummary().botdDays || 0;
+  return { seen, photo, seenSet, perDay, bestDay, seasons, outOfSeason, countGroup, countRarity, backyardSeen, commonBackyard, pairs, yardComplete, yardTotal: yard.length, botdDays };
 }
 
 const ladder = (id, icon, names, values, get, unit) => values.map((v, i) => ({
@@ -56,7 +61,13 @@ export function achievements() {
     { id: 'days30', icon: '🗓️', title: 'Dedicated', desc: 'Log birds on 30 different days', goal: 30, progress: () => c.perDay.size },
     { id: 'seasons', icon: '🍂', title: 'Four Seasons', desc: 'Log birds in every season', goal: 4, progress: () => c.seasons.size },
     { id: 'oos', icon: '🧭', title: 'Off Schedule', desc: 'Log a bird well outside its usual season', goal: 1, progress: () => (c.outOfSeason ? 1 : 0) },
-    { id: 'feeder10', icon: '🥣', title: 'Feeder Keeper', desc: 'Log 10 feeder refills', goal: 10, progress: () => state.FeederLog.length }
+    { id: 'feeder10', icon: '🥣', title: 'Feeder Keeper', desc: 'Log 10 feeder refills', goal: 10, progress: () => state.FeederLog.length },
+    { id: 'pair1', icon: '💑', title: 'Pair Up', desc: 'Find both sexes of a species', goal: 1, progress: () => c.pairs },
+    { id: 'pair10', icon: '👫', title: 'Matchmaker', desc: 'Find both sexes of 10 species', goal: 10, progress: () => c.pairs },
+    { id: 'yard-complete', icon: '🏆', title: 'Backyard Master', desc: 'Complete every Backyard entry, both sexes included', goal: c.yardTotal, progress: () => c.yardComplete },
+    { id: 'botd1', icon: '⭐', title: 'Daily Find', desc: 'Log the Bird of the Day', goal: 1, progress: () => c.botdDays },
+    { id: 'botd10', icon: '🌟', title: 'Daily Devotee', desc: 'Log the Bird of the Day on 10 days', goal: 10, progress: () => c.botdDays },
+    { id: 'heard5', icon: '🎙️', title: 'Good Ears', desc: 'Log 5 birds identified with Sound ID', goal: 5, progress: () => state.Sightings.filter(s => /Sound ID/.test(s.notes || '')).length }
   ];
   return list.map(a => {
     const p = Math.min(a.goal, a.progress());

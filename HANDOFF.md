@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.1.0, 2026-11-28)
+## Status (v1.2.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment "Birddex v1.0.0" (Execute as Me, Anyone). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -28,6 +28,11 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 - Export needs a CORS-clean image: the just-taken local data URL, or the backend `photoData` action (returns the Drive file as a data URL, cached in IndexedDB `pd:<photoId>`). Drive thumbnail fallback is display-only.
 - Types and facts live in `tools/card_data.py` → `tools/4_add_card_data.py` → species.json `types`/`fact` plus `docs/data/types.json`. Facts were written for Birddex; specific claims spot-checked (Savannah Sparrow naming, Red-eyed Vireo 22,197 songs, Brown Thrasher 1,100+ songs).
 
+## v1.2.0 features
+- **Bird of the Day** (`docs/js/botd.js`): FNV hash of the local date picks from Backyard+Local species with ≥2% frequency that eBird week, so every device shows the same bird. Merlin's Bird of the Day can't be mirrored: it's personalized per user and has no public feed (explained to Mat).
+- **Sound ID** (`docs/birdnet/`, `docs/js/views/listen.js`): BirdNET acoustic model (CC BY-SA 4.0) and TF.js 4.14 vendored locally. The worker reuses BirdNET Live's MIT spectrogram layer and STFT kernel (credited in NOTICE.md). Predictions every 1.5 s on the last 3 s, limited to Gwinnett species via `gwinnett-map.json`. That map comes from tools/4_add_card_data.py, which handles name aliases (newer eBird names) and *stand-ins* (out-of-range sister species such as Black-capped → Carolina Chickadee). tests/soundid.py runs the real model on a chickadee clip (expects Carolina Chickadee >0.5).
+- **Sexes**: `dimorphic` flag on 100 species (tools/card_data.py DIMORPHIC). Sightings and Photos have a `sex` column (`M`, `F`, `MF`, or blank). The backend adds missing header columns automatically (ensureHeaders_). Complete = seen, plus both sexes if dimorphic. The pair bonus is half the rarity XP. The card splits the photo when both sexes are photographed; a first photo of the second sex triggers an "upgrade" reveal.
+
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.
 - Manual bumps: Eastern Screech-Owl → Uncommon; Whip-poor-will and Chuck-will's-widow → Rare (night birds are under-reported).
@@ -39,5 +44,6 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 ## Open items / ideas
 - Mat never answered whether the sanctuary has a pond or creek. If it does, move Wood Duck, Green Heron, Belted Kingfisher and Louisiana Waterthrush into Backyard.
 - Chris logs in Merlin and Birddex separately. If he signs into eBird inside Merlin, an eBird "Download My Data" CSV import could pre-fill his life list (not built).
+- Mat asked for Merlin's exact Bird of the Day; not possible (see above). Birddex has its own.
 - Possible later additions: custom names for Local hotspots, sharing a "card" image of a new find, notifications for eBird rare alerts.
 - The passcode is visible in the setup link and the client; it only keeps strangers out. The repo is public, so never commit keys.

@@ -6,6 +6,9 @@ import { rarityPill, thumb } from './common.js';
 import { setCover } from './bird.js';
 import { openCard } from '../card.js';
 
+const SEXES = [['', 'Not sure'], ['M', '♂ Male'], ['F', '♀ Female'], ['MF', '♂♀ Both']];
+const sexSeg = (sel = '') => `<div class="seg" id="sexSeg">${SEXES.map(([k, l]) => `<button type="button" data-sex="${k}" class="${sel === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+
 function sheet(html, { onClose } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
@@ -29,6 +32,7 @@ function pickerRow(sp) {
 export function openLog(opts = {}) {
   stopAudio();
   let species = opts.species || '';
+  let sex = '';
   let photos = []; // {file, preview, exif}
   let tsTouched = false;
 
@@ -40,12 +44,13 @@ export function openLog(opts = {}) {
         <div class="search"><span>${icon.search}</span><input class="input" id="pickQ" placeholder="Which bird? Type a name" autocomplete="off"></div>
         <div class="list picker-list" id="pickList"></div>
       </div>
+      <div class="field hidden" id="sexField"><span>Male or female? <span class="muted">(this bird looks different by sex)</span></span>${sexSeg()}</div>
       <div class="row">
         <label class="field grow"><span>When</span><input class="input" type="datetime-local" id="ts" value="${localStamp()}"></label>
         <label class="field"><span>How many</span><div class="stepper"><button type="button" data-step="-1">−</button><input id="count" inputmode="numeric" value="1"><button type="button" data-step="1">+</button></div></label>
       </div>
       ${state.Feeders.length ? `<label class="field"><span>Feeder</span><select class="input" id="feeder">${feederOptions(opts.feederId || '')}</select></label>` : ''}
-      <label class="field"><span>Notes</span><textarea class="input" id="notes" placeholder="Behavior, where it was, anything memorable"></textarea></label>
+      <label class="field"><span>Notes</span><textarea class="input" id="notes" placeholder="Behavior, where it was, anything memorable">${esc(opts.notes || '')}</textarea></label>
       <div class="field"><span>Photos</span>
         <div class="thumbs" id="thumbs"><label class="add-photo" title="Add photos">${icon.camera}<input type="file" id="file" accept="image/*" multiple hidden></label></div>
         <div class="tiny muted" style="margin-top:6px">Photos are resized to 1600px before upload. The photo’s own date/time is used when it has one.</div>
@@ -73,6 +78,8 @@ export function openLog(opts = {}) {
   const drawPicked = () => {
     const sp = state.byName.get(species);
     $('#pickerBox', el).classList.toggle('hidden', !!sp);
+    $('#sexField', el).classList.toggle('hidden', !sp?.dimorphic);
+    if (!sp?.dimorphic) sex = '';
     $('#pickedBox', el).innerHTML = sp ? `<div class="picked">${thumb(sp.name)}<div class="grow"><b>${esc(sp.name)}</b><div style="margin-top:4px">${rarityPill(sp.rarity)}</div></div><button class="btn ghost" data-act="change">Change</button></div>` : '';
     hydrateImages(el);
     if (!sp) drawPicker();
@@ -105,9 +112,10 @@ export function openLog(opts = {}) {
     drawThumbs();
   });
   el.addEventListener('click', e => {
-    const t = e.target.closest('[data-pick],[data-act],[data-step],[data-rm]');
+    const t = e.target.closest('[data-pick],[data-act],[data-step],[data-rm],[data-sex]');
     if (!t) return;
     if (t.dataset.pick) { species = t.dataset.pick; drawPicked(); }
+    if (t.dataset.sex !== undefined) { sex = t.dataset.sex; $$('#sexSeg button', el).forEach(b => b.classList.toggle('on', b === t)); }
     if (t.dataset.act === 'change') { species = ''; drawPicked(); $('#pickQ', el).focus(); }
     if (t.dataset.step) { const c = $('#count', el); c.value = Math.max(1, (parseInt(c.value) || 1) + Number(t.dataset.step)); }
     if (t.dataset.rm) { photos.splice(Number(t.dataset.rm), 1); drawThumbs(); }
@@ -121,19 +129,21 @@ export function openLog(opts = {}) {
     const ts = $('#ts', el).value || localStamp();
     const before = speciesStat(sp.name);
     const wasSeen = before.seen, hadPhoto = before.photographed;
+    const hadSexPhoto = { M: !!before.malePhoto, F: !!before.femalePhoto };
+    const hadSex = { M: !!before.male, F: !!before.female };
     const wx = await Promise.race([weatherAt(ts), new Promise(r => setTimeout(() => r(null), 3500))]);
     const rec = {
       id: newId(), ts, species: sp.name, count: Math.max(1, parseInt($('#count', el).value) || 1),
       feederId: $('#feeder', el)?.value || '', notes: $('#notes', el).value.trim(),
-      tempF: wx?.tempF ?? '', weather: wx?.weather || '', createdAt: new Date().toISOString()
+      tempF: wx?.tempF ?? '', weather: wx?.weather || '', createdAt: new Date().toISOString(), sex
     };
     await save('Sightings', rec);
     let firstShot = null;
     for (const p of photos) {
       try {
         const dataUrl = await resizePhoto(p.file);
-        const shot = { id: newId(), species: sp.name, takenAt: p.exif || ts, sightingId: rec.id, caption: '', dataUrl };
-        if (!firstShot) firstShot = { id: shot.id, takenAt: shot.takenAt, localData: dataUrl };
+        const shot = { id: newId(), species: sp.name, takenAt: p.exif || ts, sightingId: rec.id, caption: '', dataUrl, sex: sex === 'MF' ? '' : sex };
+        if (!firstShot) firstShot = { id: shot.id, takenAt: shot.takenAt, localData: dataUrl, sex: shot.sex };
         await mutate('uploadPhoto', shot);
       } catch (err) { toast('One photo couldn’t be read'); }
     }
@@ -141,8 +151,17 @@ export function openLog(opts = {}) {
     let xp = 1 + (oos ? 20 : 0);
     if (!wasSeen) xp += RARITY_XP[sp.rarity];
     if (!hadPhoto && photos.length) xp += Math.round(RARITY_XP[sp.rarity] / 2);
+    const newSexes = sp.dimorphic ? ['M', 'F'].filter(k => sex.includes(k) && !hadSex[k]) : [];
+    const pairDone = sp.dimorphic && wasSeen && newSexes.length && ['M', 'F'].every(k => hadSex[k] || sex.includes(k));
+    if (pairDone) xp += Math.round(RARITY_XP[sp.rarity] / 2);
+    const sexPhotoUpgrade = sp.dimorphic && hadPhoto && firstShot && firstShot.sex && !hadSexPhoto[firstShot.sex];
+    const sexWord = k => (k === 'M' ? '♂ Male' : '♀ Female');
     if (!hadPhoto && firstShot) {
-      openCard(sp, { reveal: true, photo: firstShot, xp, extra: (!wasSeen ? (sp.rarity === 'Legendary' ? 'Legendary find!' : 'New species!') : 'New card!') + (oos ? ' Out-of-season bonus' : '') });
+      openCard(sp, { reveal: true, photo: firstShot, xp, extra: (!wasSeen ? (sp.rarity === 'Legendary' ? 'Legendary find!' : 'New species!') : 'New card!') + (pairDone ? ' Pair complete!' : '') + (oos ? ' Out-of-season bonus' : '') });
+    } else if (sexPhotoUpgrade) {
+      openCard(sp, { reveal: true, xp, extra: `${sexWord(firstShot.sex)} added to your card!` + (pairDone ? ' Pair complete!' : '') });
+    } else if (pairDone) {
+      toast(`${sp.name}: both sexes found! Pair complete · +${xp} XP`, 3600);
     } else if (!wasSeen) {
       celebrate(sp, { xp, newSpecies: true, newPhoto: false, oos, img: photos[0]?.preview });
     } else toast(`Logged ${sp.name} · +${xp} XP${oos ? ' (out-of-season bonus!)' : ''}`);
@@ -169,12 +188,15 @@ export function openSightingEditor(id) {
         <label class="field"><span>How many</span><input class="input" id="count" inputmode="numeric" value="${esc(rec.count || 1)}" style="width:90px"></label>
       </div>
       ${state.Feeders.length ? `<label class="field"><span>Feeder</span><select class="input" id="feeder">${feederOptions(rec.feederId)}</select></label>` : ''}
+      ${state.byName.get(rec.species)?.dimorphic ? `<div class="field"><span>Male or female?</span>${sexSeg(rec.sex || '')}</div>` : ''}
       <label class="field"><span>Notes</span><textarea class="input" id="notes">${esc(rec.notes)}</textarea></label>
       ${rec.tempF ? `<div class="weather-chip">${esc(rec.tempF)}°F · ${esc(rec.weather)}</div>` : ''}
       <div class="row"><button class="btn danger" id="del">${icon.trash} Delete</button><span class="grow"></span><button class="btn primary" id="save">Save changes</button></div>
     </div>`);
+  let esex = rec.sex || '';
+  s.el.addEventListener('click', e => { const b = e.target.closest('[data-sex]'); if (b) { esex = b.dataset.sex; $$('#sexSeg button', s.el).forEach(x => x.classList.toggle('on', x === b)); } });
   $('#save', s.el).addEventListener('click', async () => {
-    await save('Sightings', { ...rec, ts: $('#ts', s.el).value || rec.ts, count: Math.max(1, parseInt($('#count', s.el).value) || 1), feederId: $('#feeder', s.el)?.value ?? rec.feederId, notes: $('#notes', s.el).value.trim() });
+    await save('Sightings', { ...rec, sex: esex, ts: $('#ts', s.el).value || rec.ts, count: Math.max(1, parseInt($('#count', s.el).value) || 1), feederId: $('#feeder', s.el)?.value ?? rec.feederId, notes: $('#notes', s.el).value.trim() });
     toast('Sighting updated'); s.close();
   });
   $('#del', s.el).addEventListener('click', async () => {
@@ -191,6 +213,7 @@ export function openLightbox(species, photoId) {
   lb.className = 'lightbox';
   lb.innerHTML = `<div class="lb-img"><img src="${esc(photoUrl(p, 2000))}" alt="${esc(species)}"></div>
     <div class="lb-bar"><div class="grow"><b>${esc(species)}</b><div class="small" style="opacity:.75">${p.takenAt ? fmtDate(p.takenAt, { year: true }) : ''}</div></div>
+    ${state.byName.get(species)?.dimorphic ? `<button class="btn ${p.sex === 'M' ? 'primary' : ''}" data-a="sexM">♂</button><button class="btn ${p.sex === 'F' ? 'primary' : ''}" data-a="sexF">♀</button>` : ''}
     <button class="btn" data-a="cover">${icon.star} Dex photo</button>
     ${p.fileId ? `<a class="btn" target="_blank" rel="noopener" href="https://drive.google.com/file/d/${esc(p.fileId)}/view">Full size</a>` : ''}
     <button class="btn" data-a="del" aria-label="Delete">${icon.trash}</button>
@@ -200,6 +223,13 @@ export function openLightbox(species, photoId) {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (e.target.classList.contains('lb-img') || a === 'close') return lb.remove();
     if (a === 'cover') { await setCover(species, p.id); lb.remove(); }
+    if (a === 'sexM' || a === 'sexF') {
+      if (!p.fileId) return toast('Wait for the photo to finish uploading, then tag it');
+      const v = a === 'sexM' ? 'M' : 'F';
+      const { localData, ...rec } = p;
+      await save('Photos', { ...rec, sex: p.sex === v ? '' : v });
+      toast(p.sex === v ? 'Sex tag removed' : `Tagged as ${v === 'M' ? 'male ♂' : 'female ♀'}`); lb.remove();
+    }
     if (a === 'del') {
       if (!confirm('Delete this photo? It will be moved to the Drive trash.')) return;
       await mutate('deletePhoto', { id: p.id }); toast('Photo deleted'); lb.remove();

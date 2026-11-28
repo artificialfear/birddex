@@ -10,6 +10,8 @@ import * as journal from './views/journal.js';
 import * as awards from './views/awards.js';
 import * as nearby from './views/nearby.js';
 import * as settings from './views/settings.js';
+import * as listen from './views/listen.js';
+import './botd.js';
 
 const routes = [
   [/^#\/dex$/, dex, 'dex'],
@@ -17,7 +19,8 @@ const routes = [
   [/^#\/journal$/, journal, 'journal'],
   [/^#\/awards$/, awards, 'awards'],
   [/^#\/nearby$/, nearby, 'nearby'],
-  [/^#\/settings$/, settings, '']
+  [/^#\/settings$/, settings, ''],
+  [/^#\/listen$/, listen, 'dex']
 ];
 
 // One-tap setup link: ...?api=<exec url>&code=<passcode>
@@ -35,6 +38,7 @@ function shell() {
   <header class="topbar">
     <h1 id="title"></h1>
     <span class="sync-dot" id="syncDot" title=""></span>
+    <a class="icon-btn" href="#/listen" aria-label="Sound ID" style="font-size:20px;text-decoration:none">🎙️</a>
     <a class="icon-btn" href="#/settings" aria-label="Settings">${icon.gear}</a>
   </header>
   <main id="view"></main>
@@ -58,13 +62,13 @@ function render(force = false) {
   const [m, mod, nav] = match;
   const view = $('#view');
   const keepScroll = !force ? 0 : window.scrollY;
-  if (hash !== lastHash) stopAudio();
+  if (hash !== lastHash) { stopAudio(); if (current && current !== mod && current.unmount) current.unmount(); }
   const fresh = document.createElement('div');
   fresh.innerHTML = mod.render(m.groups || {});
   view.replaceChildren(fresh);
   mod.mount && mod.mount(fresh, () => render(true), m.groups || {});
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === nav));
-  $('#title').innerHTML = `${esc(ownerName())}’s Birddex<small>${hash.startsWith('#/bird') ? 'Species' : { dex: 'Gwinnett County, GA', nearby: 'Nearby reports', journal: 'Journal', awards: 'Awards' }[nav] || 'Settings'}</small>`;
+  $('#title').innerHTML = `${esc(ownerName())}’s Birddex<small>${hash.startsWith('#/listen') ? 'Sound ID' : hash.startsWith('#/bird') ? 'Species' : { dex: 'Gwinnett County, GA', nearby: 'Nearby reports', journal: 'Journal', awards: 'Awards' }[nav] || 'Settings'}</small>`;
   if (hash !== lastHash) window.scrollTo(0, 0); else if (force) window.scrollTo(0, keepScroll);
   lastHash = hash;
   current = mod;
@@ -88,7 +92,7 @@ onChange(() => {
   rerenderTimer = setTimeout(() => {
     const a = document.activeElement;
     if (a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
-    if (current === settings) return;
+    if (current === settings || current === listen) return;
     render(true);
   }, 60);
 });

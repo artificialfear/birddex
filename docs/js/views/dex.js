@@ -1,7 +1,9 @@
 import { esc, icon, RARITIES, $ } from '../util.js';
 import { state, scopeList, speciesStat, nowFreq, xpSummary, levelFor, ownerName } from '../store.js';
 import { hydrateImages } from '../media.js';
-import { dexCard } from './common.js';
+import { dexCard, rarityPill, birdImg } from './common.js';
+import { birdOfDay, BOTD_XP } from '../botd.js';
+import { localStamp } from '../util.js';
 
 const ui = {
   scope: localStorage.getItem('bd.scope') || 'Backyard',
@@ -11,12 +13,17 @@ const ui = {
   q: ''
 };
 
-const FILTERS = [['all', 'All'], ['unseen', 'Not seen'], ['seen', 'Seen'], ['nophoto', 'Need photo'], ['photo', 'Photographed'], ['now', 'Likely now']];
+const FILTERS = [['all', 'All'], ['unseen', 'Not seen'], ['seen', 'Seen'], ['needsex', 'Need ♂/♀'], ['nophoto', 'Need photo'], ['photo', 'Photographed'], ['now', 'Likely now']];
 const SORTS = [['num', 'Dex #'], ['rarity', 'Rarity'], ['now', 'Likely now'], ['az', 'A–Z']];
 
 export function render() {
   const list = scopeList(ui.scope);
   const seen = list.filter(s => speciesStat(s.name).seen).length;
+  const complete = list.filter(s => speciesStat(s.name).complete).length;
+  const needSex = seen - complete;
+  const today = localStamp().slice(0, 10);
+  const bd = birdOfDay(today);
+  const bdFound = state.Sightings.some(x => x.species === bd.name && x.ts.startsWith(today));
   const photo = list.filter(s => speciesStat(s.name).photographed).length;
   const pct = n => (list.length ? (n / list.length) * 100 : 0).toFixed(1);
   const { xp } = xpSummary();
@@ -24,18 +31,28 @@ export function render() {
   const counts = ['Backyard', 'Local', 'County'].map(s => [s, scopeList(s).length]);
 
   return `
+  <a class="botd r-${bd.rarity}" href="#/bird/${bd.n}">
+    <div class="botd-img">${birdImg(bd.name)}</div>
+    <div class="botd-body">
+      <div class="botd-k">BIRD OF THE DAY · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</div>
+      <div class="botd-name">${esc(bd.name)}</div>
+      <div class="row" style="gap:6px;margin-top:4px">${rarityPill(bd.rarity)}${bdFound ? '<span class="pill" style="background:var(--accent-2);color:var(--accent)">Found today ✓</span>' : `<span class="pill">Log it today: +${BOTD_XP} XP</span>`}</div>
+    </div>
+  </a>
+  <a class="btn block listen-cta" href="#/listen">🎙️ Listen for birds <span class="muted small">Sound ID</span></a>
   <div class="seg" id="scopeSeg">${counts.map(([s, n]) => `<button data-scope="${s}" class="${ui.scope === s ? 'on' : ''}">${s} <span class="muted small">${n}</span></button>`).join('')}</div>
 
   <div class="card progress-card" style="margin-top:12px">
     <div>
       <div class="muted small" style="font-weight:600">${esc(ownerName())}’s ${ui.scope} Dex</div>
-      <div class="big">${seen}<small> / ${list.length} seen</small></div>
+      <div class="big">${complete}<small> / ${list.length} complete</small></div>
     </div>
     <a class="pill" href="#/awards" style="text-decoration:none">Lv ${lv.level} · ${xp.toLocaleString()} XP</a>
     <div style="grid-column:1/-1;margin-top:10px">
-      <div class="bar stacked"><i class="seen" style="width:${pct(seen)}%"></i><i class="photo" style="width:${pct(photo)}%"></i></div>
+      <div class="bar stacked"><i class="seen" style="width:${pct(seen)}%"></i><i class="complete" style="width:${pct(complete)}%"></i><i class="photo" style="width:${pct(photo)}%"></i></div>
       <div class="legend">
-        <span><span class="sw" style="background:color-mix(in srgb,var(--accent) 35%,transparent)"></span><b>${pct(seen)}%</b> seen</span>
+        <span><span class="sw" style="background:var(--accent)"></span><b>${complete}</b> complete</span>
+        <span><span class="sw" style="background:color-mix(in srgb,var(--accent) 35%,transparent)"></span><b>${seen}</b> seen${needSex ? ` · ${needSex} need ♂/♀` : ''}</span>
         <span><span class="sw" style="background:var(--legendary)"></span><b>${photo}</b> photographed (${pct(photo)}%)</span>
       </div>
     </div>
@@ -65,6 +82,7 @@ function filtered() {
   if (ui.filter === 'unseen') list = list.filter(s => !st(s).seen);
   if (ui.filter === 'photo') list = list.filter(s => st(s).photographed);
   if (ui.filter === 'nophoto') list = list.filter(s => st(s).seen && !st(s).photographed);
+  if (ui.filter === 'needsex') list = list.filter(s => st(s).seen && !st(s).complete);
   if (ui.filter === 'now') list = list.filter(s => nowFreq(s).f >= 0.05);
   const r = s => RARITIES.indexOf(s.rarity);
   if (ui.sort === 'rarity') list = [...list].sort((a, b) => r(b) - r(a) || a.n - b.n);

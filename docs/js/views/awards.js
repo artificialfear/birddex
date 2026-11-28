@@ -21,7 +21,7 @@ export function render() {
       <div class="bar" style="margin-top:8px"><i style="width:${(lv.pct * 100).toFixed(1)}%"></i></div>
     </div>
   </div>
-  <div class="tiny muted" style="margin:-6px 4px 14px">XP: new species 10 / 25 / 50 / 100 / 250 by rarity · first photo of a species +half · each sighting +1 · out-of-season +20</div>
+  <div class="tiny muted" style="margin:-6px 4px 14px">XP: new species 10 / 25 / 50 / 100 / 250 by rarity · first photo +half · both sexes +half · each sighting +1 · out-of-season +20 · Bird of the Day +15</div>
 
   <div class="card">
     <div class="row"><div class="grow"><div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">Seasonal challenge</div>
