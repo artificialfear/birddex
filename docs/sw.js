@@ -2,9 +2,9 @@
 // App files: network-first (always fresh when online, still opens offline).
 // Sound ID model (birdnet/): cache-first in its own cache that version updates never delete,
 // so the 52 MB model downloads once per phone.
-const CACHE = 'birddex-v1.8.1';
+const CACHE = 'birddex-v1.9.0';
 const MODEL_CACHE = 'birddex-birdnet-v1';
-const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'data/species.json', 'data/types.json', 'icons/icon-192.png',
+const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'data/species.json', 'data/types.json', 'icons/icon-192.png', 'icons/logo.svg', 'icons/emblem.svg',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/media.js', 'js/awards.js', 'js/theme.js', 'js/card.js', 'js/botd.js',
   'js/views/common.js', 'js/views/dex.js', 'js/views/bird.js', 'js/views/log.js', 'js/views/journal.js',
   'js/views/awards.js', 'js/views/nearby.js', 'js/views/settings.js', 'js/views/listen.js', 'js/finder.js', 'js/cropper.js', 'js/diag.js', 'js/views/report.js'];

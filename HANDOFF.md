@@ -3,7 +3,7 @@
 Personal birding app Mat built for his brother **Chris** (Duluth, GA; Android phone + Canon camera; uses Merlin).
 Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
-## Status (v1.8.1, 2026-11-28)
+## Status (v1.9.0, 2026-11-28)
 - Live at artificialfear.github.io/birddex (Pages: main /docs).
 - Backend deployed from Mat's personal Gmail: Sheet "Birddex Data", Apps Script project "Birddex Backend", web app deployment (Execute as Me, Anyone; now version 4 "Birddex v1.8.0 (heard + reports)", same URL). The /exec URL is deliberately not in this public repo; Mat has it.
 - Test connections passed live: eBird OK, xeno-canto OK, passcode set, photo folder created. The live backend accepts requests from the github.io origin and rejects a wrong passcode.
@@ -74,6 +74,11 @@ Public repo `artificialfear/birddex`, GitHub Pages from `main` `/docs`.
 
 ## v1.8.1 boot safety net
 - Seen live right after the v1.8.0 push: Mat's Chrome loaded an old util.js with a new app.js (GitHub Pages' CDN caches for up to 10 min) and the page stayed blank. index.html now has an inline watchdog: if `window.__bdBooted` (set in app.js after imports) isn't set within 10 s, it deletes `birddex-v*` caches and reloads once (sessionStorage `bd.bootRetry`), then shows a Reload button. The model caches are left alone. tests/boot_safety.py simulates it.
+
+## v1.9.0 logo
+- Mat made the logo in Gemini (original saved in `design/logo-original-gemini.jpg`). I vectorized it with `design/trace-logo.py`: colour masks, then potracer, then SVG paths in the two brand colours (#FF7A1A, #F4F1EA). Note: potracer fills the False pixels, hence `~mask`.
+- `docs/icons/logo.svg` (full lockup, transparent) is in the header (`h1.brand`, 30px tall, subtitle "<owner>’s · <page>" in `#title`). `icons/emblem.svg` is the favicon. PNG icons (192, 512, maskable-512 with 22% padding, apple-touch 180, favicon-32) are rendered with cairosvg.
+- The logo spells **BirdDex** (capital D); the app's name is still "Birddex" in the manifest, title and text. Asked Mat whether to switch everywhere.
 
 ## Data decisions (Mat approved the tiers; overrides applied as defaults when he said "build it")
 - Rarity = the species' **3rd-best week** (% of Gwinnett checklists). Cutoffs: ≥20% Common, ≥5% Uncommon, ≥1% Rare, ≥0.2% Epic, otherwise Legendary.

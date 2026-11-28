@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.0 — 2026-11-28
+- **New BirdDex logo** in the header, plus a new home-screen icon and browser-tab icon. The bird is orange on black.
+
 ## 1.8.1 — 2026-11-28
 - **No more blank screen after an update.** For a few minutes after an update, GitHub can serve a mix of old and new files, which could stop the app from starting. If it hasn't started after 10 seconds, it now clears its cache and reloads once, and after that shows a Reload button.
 

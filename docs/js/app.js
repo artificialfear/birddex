@@ -40,7 +40,7 @@ applyTheme();
 function shell() {
   document.body.innerHTML = `
   <header class="topbar">
-    <h1 id="title"></h1>
+    <h1 class="brand"><a href="#/dex" aria-label="BirdDex home"><img src="icons/logo.svg" alt="BirdDex" width="132" height="40"></a><small id="title"></small></h1>
     <span class="sync-dot" id="syncDot" title=""></span>
     <a class="icon-btn" href="#/listen" aria-label="Sound ID" style="font-size:20px;text-decoration:none">🎙️</a>
     <a class="icon-btn" href="#/settings" aria-label="Settings">${icon.gear}</a>
@@ -72,7 +72,7 @@ function render(force = false) {
   view.replaceChildren(fresh);
   mod.mount && mod.mount(fresh, () => render(true), m.groups || {});
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === nav));
-  $('#title').innerHTML = `${esc(ownerName())}’s Birddex<small>${hash.startsWith('#/listen') ? 'Sound ID' : hash.startsWith('#/bird') ? 'Species' : { dex: 'Gwinnett County, GA', nearby: 'Nearby reports', journal: 'Journal', awards: 'Awards' }[nav] || 'Settings'}</small>`;
+  $('#title').textContent = `${ownerName()}’s · ${hash.startsWith('#/listen') ? 'Sound ID' : hash.startsWith('#/bird') ? 'Species' : { dex: 'Gwinnett County, GA', nearby: 'Nearby reports', journal: 'Journal', awards: 'Awards' }[nav] || 'Settings'}`;
   if (hash !== lastHash) window.scrollTo(0, 0); else if (force) window.scrollTo(0, keepScroll);
   lastHash = hash;
   current = mod;
