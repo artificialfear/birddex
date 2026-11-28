@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.1 — 2026-11-28
+- Fixed reference bird photos not loading (Wikipedia changed its image host).
+
 ## 1.0.0 — 2026-11-28
 - First release for Chris: Gwinnett Birddex with Backyard / Local / County scopes and Common → Legendary rarity.
 - Songs & calls on every bird, "when to look" season chart, reference images.

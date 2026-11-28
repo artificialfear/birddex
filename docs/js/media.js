@@ -16,11 +16,11 @@ const queue = [];
 let active = 0;
 
 async function loadRefCache() {
-  if (!refCache) refCache = (await kv.get('refimg')) || {};
+  if (!refCache) refCache = (await kv.get('refimg2')) || {};
   return refCache;
 }
 let saveTimer;
-const saveRefCache = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => kv.set('refimg', refCache), 800); };
+const saveRefCache = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => kv.set('refimg2', refCache), 800); };
 
 async function wikiSummary(title) {
   const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
@@ -36,8 +36,9 @@ async function fetchRef(name) {
     try {
       const j = await wikiSummary(t);
       if (looksLikeBird(j) && j.thumbnail?.source) {
-        const thumb = j.thumbnail.source.replace(/\/(\d+)px-/, '/400px-');
-        const big = j.originalimage?.source && j.originalimage.width <= 1600 ? j.originalimage.source : j.thumbnail.source.replace(/\/(\d+)px-/, '/1200px-');
+        // Use Wikimedia's URLs exactly as given: rewritten thumbnail sizes are rejected by thumb.wikimedia.org.
+        const thumb = j.thumbnail.source;
+        const big = j.originalimage?.source && j.originalimage.width <= 2600 ? j.originalimage.source : j.thumbnail.source;
         return { thumb, big, page: j.content_urls?.desktop?.page || '' };
       }
     } catch { /* try next */ }
