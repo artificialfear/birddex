@@ -1,0 +1,306 @@
+// Data layer: species list, synced state, IndexedDB cache, offline outbox, Apps Script API.
+import { uid, weekIndex, dayKey, RARITY_XP } from './util.js';
+
+/* ---------------- IndexedDB (tiny key/value + outbox) ---------------- */
+const DB_NAME = 'birddex';
+let dbp;
+function db() {
+  if (!dbp) {
+    dbp = new Promise((res, rej) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore('kv');
+        r.result.createObjectStore('outbox', { keyPath: 'seq', autoIncrement: true });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  return dbp;
+}
+async function tx(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode);
+    const out = fn(t.objectStore(store));
+    t.oncomplete = () => res(out && 'result' in out ? out.result : out);
+    t.onerror = () => rej(t.error);
+  });
+}
+export const kv = {
+  get: k => tx('kv', 'readonly', s => s.get(k)),
+  set: (k, v) => tx('kv', 'readwrite', s => s.put(v, k)),
+  del: k => tx('kv', 'readwrite', s => s.delete(k))
+};
+const outbox = {
+  all: () => tx('outbox', 'readonly', s => s.getAll()),
+  add: op => tx('outbox', 'readwrite', s => s.add(op)),
+  del: seq => tx('outbox', 'readwrite', s => s.delete(seq)),
+  clear: () => tx('outbox', 'readwrite', s => s.clear())
+};
+
+/* ---------------- Config (per device) ---------------- */
+export const DEFAULT_HOME = { lat: 34.0029, lng: -84.1446, label: 'Duluth, GA' };
+export const config = {
+  api: localStorage.getItem('bd.api') || '',
+  pass: localStorage.getItem('bd.pass') || '',
+  theme: localStorage.getItem('bd.theme') || 'auto'
+};
+export function setConfig(k, v) {
+  config[k] = v;
+  localStorage.setItem('bd.' + k, v);
+}
+
+/* ---------------- State ---------------- */
+export const state = {
+  species: [],            // static Gwinnett list
+  byName: new Map(),
+  byNum: new Map(),
+  taxonomy: {},           // name -> {sci, code}
+  Sightings: [],
+  Photos: [],
+  Feeders: [],
+  FeederLog: [],
+  Settings: {},
+  pending: 0,
+  sync: 'idle',           // idle | syncing | offline | error | local
+  lastSync: null
+};
+const listeners = new Set();
+export const onChange = fn => (listeners.add(fn), () => listeners.delete(fn));
+let version = 0;
+const emit = () => { version++; listeners.forEach(fn => fn()); };
+
+export async function loadSpecies() {
+  const res = await fetch('data/species.json');
+  state.species = await res.json();
+  state.species.forEach(s => { state.byName.set(s.name, s); state.byNum.set(s.n, s); });
+}
+
+export async function init() {
+  await loadSpecies();
+  const cached = await kv.get('state');
+  if (cached) Object.assign(state, pickData(cached));
+  state.taxonomy = (await kv.get('taxonomy')) || {};
+  await recount();
+  if (!config.api) state.sync = 'local';
+  emit();
+  sync();
+  window.addEventListener('online', () => sync());
+  setInterval(() => { if (state.pending) flush(); }, 30000);
+}
+
+function pickData(o) {
+  return {
+    Sightings: o.Sightings || [], Photos: o.Photos || [], Feeders: o.Feeders || [],
+    FeederLog: o.FeederLog || [], Settings: o.Settings || {}, lastSync: o.lastSync || null
+  };
+}
+const persist = () => kv.set('state', pickData(state));
+async function recount() { state.pending = (await outbox.all()).length; }
+
+/* ---------------- API ---------------- */
+export async function api(action, payload = {}) {
+  if (!config.api) throw Object.assign(new Error('No backend set up yet'), { offline: true });
+  let res;
+  try {
+    res = await fetch(config.api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ pass: config.pass, action, payload }),
+      redirect: 'follow'
+    });
+  } catch (e) {
+    throw Object.assign(new Error('Offline'), { offline: true });
+  }
+  let body;
+  try { body = await res.json(); } catch { throw new Error('Backend returned an unexpected response'); }
+  if (!body.ok) throw Object.assign(new Error(body.error === 'auth' ? 'Wrong passcode' : body.error), { auth: body.error === 'auth' });
+  return body.data;
+}
+
+/* ---------------- Sync ---------------- */
+let syncing = false;
+export async function sync() {
+  if (!config.api) { state.sync = 'local'; emit(); return; }
+  if (syncing) return;
+  syncing = true;
+  state.sync = 'syncing'; emit();
+  try {
+    await flush(true);
+    const data = await api('getData');
+    data.Settings = data.Settings || {};
+    Object.assign(state, pickData(data));
+    // Re-apply anything still waiting to upload so it doesn't vanish from view.
+    for (const op of await outbox.all()) applyLocal(op);
+    state.lastSync = new Date().toISOString();
+    state.sync = state.pending ? 'offline' : 'idle';
+    await persist();
+    if (!Object.keys(state.taxonomy).length) loadTaxonomy();
+  } catch (e) {
+    state.sync = e.offline ? 'offline' : 'error';
+    state.syncError = e.message;
+  } finally {
+    syncing = false;
+    emit();
+  }
+}
+
+let flushing = false;
+export async function flush(inner = false) {
+  if (!config.api || flushing) return;
+  flushing = true;
+  try {
+    for (const op of await outbox.all()) {
+      try {
+        const result = await api(op.action, op.payload);
+        if (op.action === 'uploadPhoto' && result) {
+          const p = state.Photos.find(x => x.id === result.id);
+          if (p) { Object.assign(p, result); delete p.localData; }
+        }
+        await outbox.del(op.seq);
+      } catch (e) {
+        if (e.offline || e.auth) { state.sync = e.offline ? 'offline' : 'error'; state.syncError = e.message; break; }
+        console.warn('Dropping failed change', op, e);   // a bad request will never succeed; don't block the queue
+        await outbox.del(op.seq);
+      }
+    }
+  } finally {
+    flushing = false;
+    await recount();
+    await persist();
+    if (!inner) { if (!state.pending && state.sync !== 'error') state.sync = 'idle'; emit(); }
+  }
+}
+
+function applyLocal(op) {
+  const p = op.payload;
+  if (op.action === 'save') upsert(p.table, p.record);
+  else if (op.action === 'delete') state[p.table] = state[p.table].filter(r => r.id !== p.id);
+  else if (op.action === 'setSetting') state.Settings[p.key] = typeof p.value === 'string' ? p.value : JSON.stringify(p.value);
+  else if (op.action === 'uploadPhoto') {
+    if (!state.Photos.some(x => x.id === p.id)) state.Photos.push({ id: p.id, species: p.species, takenAt: p.takenAt, sightingId: p.sightingId || '', caption: p.caption || '', localData: p.dataUrl, createdAt: new Date().toISOString() });
+  } else if (op.action === 'deletePhoto') state.Photos = state.Photos.filter(r => r.id !== p.id);
+}
+function upsert(table, rec) {
+  const i = state[table].findIndex(r => r.id === rec.id);
+  const clean = Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, v == null ? '' : String(v)]));
+  if (i >= 0) state[table][i] = clean; else state[table].push(clean);
+}
+
+/** Apply a change immediately on this device, queue it for the backend. */
+export async function mutate(action, payload) {
+  const op = { action, payload, at: Date.now() };
+  applyLocal(op);
+  await outbox.add(op);
+  await recount();
+  await persist();
+  if (config.api) state.sync = 'syncing';
+  emit();
+  flush();
+}
+
+export const save = (table, record) => mutate('save', { table, record: { ...record, updatedAt: new Date().toISOString() } });
+export const remove = (table, id) => mutate('delete', { table, id });
+export const setSetting = (key, value) => mutate('setSetting', { key, value });
+export const newId = uid;
+
+export async function loadTaxonomy() {
+  try {
+    const t = await api('taxonomy', { names: state.species.map(s => s.name) });
+    state.taxonomy = t || {};
+    await kv.set('taxonomy', state.taxonomy);
+    emit();
+  } catch (e) { /* retried next sync */ }
+}
+
+export async function resetLocal() {
+  await kv.del('state'); await outbox.clear();
+}
+export async function pendingOps() { return outbox.all(); }
+
+/* ---------------- Derived data ---------------- */
+export function settingJSON(key, fallback) {
+  try { return JSON.parse(state.Settings[key] || ''); } catch { return fallback; }
+}
+export const ownerName = () => state.Settings.ownerName || 'Chris';
+export function home() {
+  const h = settingJSON('home', null);
+  return h && isFinite(h.lat) ? h : DEFAULT_HOME;
+}
+
+/** Per-species stats built from sightings + photos. Memoized by data version. */
+let memoVersion = -1, memo = null;
+export function stats() {
+  if (memoVersion === version && memo) return memo;
+  const by = new Map();
+  const get = name => {
+    if (!by.has(name)) by.set(name, { sightings: [], photos: [], first: null, last: null });
+    return by.get(name);
+  };
+  const sorted = [...state.Sightings].sort((a, b) => a.ts.localeCompare(b.ts));
+  for (const s of sorted) {
+    const g = get(s.species);
+    g.sightings.push(s);
+    if (!g.first) g.first = s;
+    g.last = s;
+  }
+  for (const p of state.Photos) get(p.species).photos.push(p);
+  const favs = settingJSON('favorites', {});
+  for (const [name, g] of by) {
+    g.photos.sort((a, b) => (b.takenAt || b.createdAt || '').localeCompare(a.takenAt || a.createdAt || ''));
+    g.cover = g.photos.find(p => p.id === favs[name]) || g.photos[0] || null;
+    g.seen = g.sightings.length > 0 || g.photos.length > 0;
+    g.photographed = g.photos.length > 0;
+  }
+  memoVersion = version;
+  memo = by;
+  return by;
+}
+export const speciesStat = name => stats().get(name) || { sightings: [], photos: [], seen: false, photographed: false, cover: null };
+
+export function scopeList(scope) {
+  if (scope === 'Backyard') return state.species.filter(s => s.scope === 'Backyard');
+  if (scope === 'Local') return state.species.filter(s => s.scope !== 'County');
+  return state.species;
+}
+
+/** How likely a bird is this week compared with its best week (0..1) and raw frequency. */
+export function nowFreq(sp, d = new Date()) {
+  const w = weekIndex(d);
+  const f = sp.w[w] || 0;
+  const peak = Math.max(...sp.w);
+  return { f, rel: peak ? f / peak : 0, peak };
+}
+export function isOutOfSeason(sp, d) {
+  const { f, peak } = nowFreq(sp, d);
+  return peak > 0.01 && f < peak * 0.12;
+}
+
+/** XP and per-event breakdown. */
+export function xpSummary() {
+  const st = stats();
+  let xp = 0;
+  const events = [];
+  for (const [name, g] of st) {
+    const sp = state.byName.get(name);
+    if (!sp) continue;
+    if (g.seen) xp += RARITY_XP[sp.rarity];
+    if (g.photographed) xp += Math.round(RARITY_XP[sp.rarity] / 2);
+    xp += g.sightings.length; // 1 per sighting
+    for (const s of g.sightings) if (isOutOfSeason(sp, new Date(s.ts))) xp += 20;
+  }
+  return { xp, events };
+}
+const TITLES = ['Fledgling', 'Feeder Watcher', 'Backyard Birder', 'Field Birder', 'Keen Lister', 'Ace Birder', 'Master Birder', 'Legendary Birder'];
+export function levelFor(xp) {
+  // Level n needs 100 * n(n-1)/2 XP: 0, 100, 300, 600, 1000...
+  let n = 1;
+  while (100 * (n * (n + 1)) / 2 <= xp) n++;
+  const floor = 100 * (n * (n - 1)) / 2, next = 100 * (n * (n + 1)) / 2;
+  return { level: n, title: TITLES[Math.min(TITLES.length - 1, Math.floor((n - 1) / 2))], floor, next, pct: (xp - floor) / (next - floor) };
+}
+
+export function daysLogged() {
+  return new Set(state.Sightings.map(s => dayKey(s.ts))).size;
+}
